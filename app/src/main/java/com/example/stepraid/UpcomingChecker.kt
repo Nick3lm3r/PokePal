@@ -22,13 +22,20 @@ object UpcomingChecker {
         val bosses: List<String>
     ) {
         fun whenText() = "${start.format(FMT)} to ${end.format(FMT)}"
-        fun matches(watch: List<String>, missing: Missing): Boolean {
-            if (watch.any { w -> name.lowercase().contains(w) || bosses.any { it.lowercase().contains(w) } }) return true
-            if (missing.isEmpty()) return false
-            val base = name.replace(Regex("\\s+(Raid Hour|Raid Day)$", RegexOption.IGNORE_CASE), "")
-            val parts = base.split(Regex(",\\s*(and\\s+)?|\\s+and\\s+|\\s+in\\s+"))
-            return (bosses + parts).any { missing.matches(it) }
+        /** Boss names: the listed bosses, or the names split out of the event title. */
+        fun bossNames(): List<String> {
+            if (bosses.isNotEmpty()) return bosses
+            val base = name.replace(Regex("\\s+(Raid Hour|Raid Day|Raid Battles?)$", RegexOption.IGNORE_CASE), "")
+            return base.split(Regex(",\\s*(and\\s+)?|\\s+and\\s+|\\s+in\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
         }
+
+        /** Raid Hours are 5-star bosses; other events don't say their tier. */
+        private fun tierGuess() = if (type == "raid-hour") "5-Star" else null
+
+        fun reasons(rules: AlertRules): List<AlertCat> =
+            bossNames().flatMap { rules.reasons(it, tierGuess()) }.distinct()
+
+        fun matches(rules: AlertRules) = reasons(rules).isNotEmpty()
     }
 
     /** Raid events that have not ended yet, soonest first. Times are local to the player. */
@@ -55,19 +62,18 @@ object UpcomingChecker {
         return out.sortedBy { it.start }
     }
 
-    /** Notifies once per event that is still in the future and matches the watchlist. */
+    /** Notifies once per event that is still in the future and matches the alert settings. */
     fun check(ctx: Context): List<Upcoming> {
-        val watch = Prefs.watch(ctx).map { it.lowercase() }.filter { it.isNotBlank() }
-        val missing = Prefs.missing(ctx)
+        val rules = AlertRules.load(ctx)
         val events = fetch()
-        if (watch.isEmpty() && missing.isEmpty()) return emptyList()
+        if (rules.cats.isEmpty()) return emptyList()
 
         val now = LocalDateTime.now()
         val seen = Prefs.notifiedUpcoming(ctx)
-        val hits = events.filter { it.start.isAfter(now) && it.matches(watch, missing) && seen.add(it.id) }
+        val hits = events.filter { it.start.isAfter(now) && it.matches(rules) && seen.add(it.id) }
         Prefs.setNotifiedUpcoming(ctx, seen.intersect(events.map { it.id }.toSet()))
         if (hits.isNotEmpty())
-            RaidChecker.notify(ctx, 2, "Watched raid coming up", hits.map { "${it.name}: ${it.whenText()}" })
+            RaidChecker.notify(ctx, 2, "Raid coming up", hits.map { "${it.name}: ${it.whenText()}" })
         return hits
     }
 }

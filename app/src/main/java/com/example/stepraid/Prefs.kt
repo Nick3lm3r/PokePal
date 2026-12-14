@@ -17,8 +17,26 @@ object Prefs {
     fun tab(c: Context): Int = p(c).getInt("tab", 0)
     fun setTab(c: Context, v: Int) = p(c).edit().putInt("tab", v).apply()
 
-    fun watch(c: Context): Set<String> = p(c).getStringSet("watch", emptySet()) ?: emptySet()
-    fun setWatch(c: Context, v: Set<String>) = p(c).edit().putStringSet("watch", v).apply()
+    /** Old free-text watchlist; only read once to seed the starred list. */
+    private fun watch(c: Context): Set<String> = p(c).getStringSet("watch", emptySet()) ?: emptySet()
+
+    /** Moves the old text watchlist into the Regular starred list, once. */
+    private fun migrateWatch(c: Context) {
+        val sp = p(c)
+        if (sp.getBoolean("watchMigrated", false)) return
+        val moved = watch(c).map { Species.key(it) }.filter { it.isNotEmpty() }
+        val cur = sp.getStringSet(Dex.REGULAR.prefKey, emptySet()) ?: emptySet()
+        sp.edit().putStringSet(Dex.REGULAR.prefKey, cur + moved).putBoolean("watchMigrated", true).apply()
+    }
+
+    /** Switched-on alert categories. Default: Starred, which is what the old watchlist did. */
+    fun alertCats(c: Context): Set<AlertCat> =
+        (p(c).getStringSet("alertCats", null) ?: setOf(AlertCat.ALL.name))
+            // "Starred" was merged into All (both meant "anything you're missing")
+            .map { if (it == "STARRED") AlertCat.ALL.name else it }
+            .mapNotNull { runCatching { AlertCat.valueOf(it) }.getOrNull() }.toSet()
+    fun setAlertCats(c: Context, v: Set<AlertCat>) =
+        p(c).edit().putStringSet("alertCats", v.map { it.name }.toSet()).apply()
 
     fun notified(c: Context): MutableSet<String> =
         (p(c).getStringSet("notified", emptySet()) ?: emptySet()).toMutableSet()
@@ -31,9 +49,13 @@ object Prefs {
     fun raidMinuteOfDay(c: Context): Int = p(c).getInt("raidMinuteOfDay", 9 * 60)
     fun setRaidMinuteOfDay(c: Context, v: Int) = p(c).edit().putInt("raidMinuteOfDay", v).apply()
 
-    fun missing(c: Context, dex: Dex): Set<String> = p(c).getStringSet(dex.prefKey, emptySet()) ?: emptySet()
+    fun missing(c: Context, dex: Dex): Set<String> {
+        migrateWatch(c)
+        return p(c).getStringSet(dex.prefKey, emptySet()) ?: emptySet()
+    }
     fun setMissing(c: Context, dex: Dex, v: Set<String>) = p(c).edit().putStringSet(dex.prefKey, v).apply()
-    fun missing(c: Context) = Missing(missing(c, Dex.REGULAR), missing(c, Dex.MEGA), missing(c, Dex.GMAX))
+    fun missing(c: Context) =
+        Missing(missing(c, Dex.REGULAR), missing(c, Dex.MEGA), missing(c, Dex.GMAX), missing(c, Dex.SHADOW), missing(c, Dex.FORMS))
 
     /** Which dex the Scan button reads (Dex enum name). */
     fun dexType(c: Context): Dex = Dex.of(p(c).getString("dexType", null))
@@ -44,6 +66,9 @@ object Prefs {
             ?: (if (dex == Dex.REGULAR) p(c).getString("scanSummary", null) else null) // pre-selector key
             ?: "none yet"
     fun setScanSummary(c: Context, dex: Dex, v: String) = p(c).edit().putString("scanSummary_${dex.name}", v).apply()
+
+    fun formsCache(c: Context): String? = p(c).getString("formsCache", null)
+    fun setFormsCache(c: Context, v: String) = p(c).edit().putString("formsCache", v).apply()
 
     fun dexCache(c: Context): String? = p(c).getString("dexCache", null)
     fun setDexCache(c: Context, v: String) = p(c).edit().putString("dexCache", v).apply()
@@ -69,6 +94,10 @@ object Prefs {
 
     fun lastStepWrite(c: Context): String = p(c).getString("lastStepWrite", "never") ?: "never"
     fun setLastStepWrite(c: Context, v: String) = p(c).edit().putString("lastStepWrite", v).apply()
+
+    /** True after a scan of the in-app recording threw an error; cleared when a scan finishes. Shows the rescan button. */
+    fun scanFailed(c: Context) = p(c).getBoolean("scanFailed", false)
+    fun setScanFailed(c: Context, v: Boolean) = p(c).edit().putBoolean("scanFailed", v).apply()
 
     fun lastRaidCheck(c: Context): String = p(c).getString("lastRaidCheck", "never") ?: "never"
     fun setLastRaidCheck(c: Context, v: String) = p(c).edit().putString("lastRaidCheck", v).apply()

@@ -58,7 +58,7 @@
         </com.google.android.material.tabs.TabLayout>
     </LinearLayout>
 
-    <ScrollView
+    <ScrollView android:id="@+id/tabScroll"
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:fillViewport="true" android:clipToPadding="false">
         <LinearLayout
@@ -195,6 +195,26 @@
                         </com.google.android.material.textfield.TextInputLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Watch"/>
+                        <TextView style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Checks that watch readings are written to Health Connect labeled as recorded by a watch. The test record is deleted right after."/>
+                        <Button android:id="@+id/watchTestBtn" style="@style/PokePal.Button.Tonal"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Test watch writer"/>
+                        <TextView android:id="@+id/watchTestResult" style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:visibility="gone"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
             <!-- ===== Raids tab ===== -->
@@ -202,27 +222,41 @@
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="vertical" android:visibility="gone">
 
+                <!-- Live raids -->
                 <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
                     android:layout_width="match_parent" android:layout_height="wrap_content">
                     <LinearLayout
                         android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="vertical">
-                        <TextView style="@style/PokePal.SectionTitle"
-                            android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="Watchlist"/>
-                        <TextView style="@style/PokePal.Caption"
-                            android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="You get a notification when one of these is in a live or upcoming raid."/>
-                        <com.google.android.material.textfield.TextInputLayout style="@style/PokePal.Field"
+                        <LinearLayout
                             android:layout_width="match_parent" android:layout_height="wrap_content"
-                            android:hint="Pokémon, comma separated">
-                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/watchInput"
-                                android:layout_width="match_parent" android:layout_height="wrap_content"
-                                android:inputType="textMultiLine" android:minLines="2"/>
-                        </com.google.android.material.textfield.TextInputLayout>
+                            android:orientation="horizontal" android:gravity="center_vertical">
+                            <TextView style="@style/PokePal.SectionTitle"
+                                android:layout_width="0dp" android:layout_height="wrap_content"
+                                android:layout_weight="1" android:text="Live raids"/>
+                            <Button android:id="@+id/raidNowBtn" style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="Refresh"/>
+                        </LinearLayout>
+                        <TextView android:id="@+id/raidUpdated" style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Loading…"/>
+                        <com.google.android.material.progressindicator.LinearProgressIndicator
+                            android:id="@+id/raidProgress"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:indeterminate="true" android:visibility="gone"/>
+                        <LinearLayout android:id="@+id/raidList"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="vertical"/>
+                        <TextView android:id="@+id/raidEmpty" style="@style/PokePal.Caption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:gravity="center"
+                            android:visibility="gone"/>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
+                <!-- Upcoming -->
                 <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
                     android:layout_width="match_parent" android:layout_height="wrap_content">
                     <LinearLayout
@@ -230,12 +264,34 @@
                         android:orientation="vertical">
                         <TextView style="@style/PokePal.SectionTitle"
                             android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="Daily check"/>
+                            android:text="Upcoming raid events"/>
+                        <LinearLayout android:id="@+id/upcomingList"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="vertical"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Alert settings -->
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Alert me for"/>
+                        <TextView style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Only Pokémon you're missing alert: ones on your lists from the Pokédex tab or starred with ☆ on a raid. Of those, a raid alerts if it is in any category switched on."/>
+                        <com.google.android.material.chip.ChipGroup android:id="@+id/alertChips"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                        <TextView android:id="@+id/gmaxNote" style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="The raid feed lists no Gigantamax bosses right now. That alert starts working if it adds them."/>
                         <Button android:id="@+id/timeBtn" style="@style/PokePal.Button.Tonal"
                             android:layout_width="match_parent" android:layout_height="wrap_content"/>
-                        <Button android:id="@+id/raidNowBtn" style="@style/PokePal.Button"
-                            android:layout_width="match_parent" android:layout_height="wrap_content"
-                            android:text="Check raids now"/>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
@@ -255,21 +311,31 @@
                             android:text="Find missing Pokémon"/>
                         <TextView style="@style/PokePal.Caption"
                             android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="Pokémon GO opens and the screen is recorded. Open the Pokédex, scroll slowly to the end, then tap Stop and scan. Missing Pokémon are added to the raid watchlist."/>
+                            android:text="Pokémon GO opens and the screen is recorded. Open the Pokédex, scroll slowly to the end, then tap Stop and scan. Missing Pokémon go on that dex's list, which raid alerts use."/>
 
                         <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/dexToggle"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
                             app:singleSelection="true" app:selectionRequired="true">
                             <Button android:id="@+id/dexRegular" style="?attr/materialButtonOutlinedStyle"
                                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                                android:text="Regular"/>
+                                android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingLeft="2dp" android:paddingRight="2dp" android:minWidth="0dp" android:letterSpacing="0" android:textSize="13sp"
+                                android:text="Regular" android:maxLines="1"/>
                             <Button android:id="@+id/dexMega" style="?attr/materialButtonOutlinedStyle"
                                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                                android:text="Mega"/>
+                                android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingLeft="2dp" android:paddingRight="2dp" android:minWidth="0dp" android:letterSpacing="0" android:textSize="13sp"
+                                android:text="Mega" android:maxLines="1"/>
                             <Button android:id="@+id/dexGmax" style="?attr/materialButtonOutlinedStyle"
                                 android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                                android:text="Gigantamax" android:maxLines="1"
-                                app:autoSizeTextType="uniform" app:autoSizeMinTextSize="10sp"/>
+                                android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingLeft="2dp" android:paddingRight="2dp" android:minWidth="0dp" android:letterSpacing="0" android:textSize="13sp"
+                                android:text="G-Max" android:maxLines="1"/>
+                            <Button android:id="@+id/dexShadow" style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                                android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingLeft="2dp" android:paddingRight="2dp" android:minWidth="0dp" android:letterSpacing="0" android:textSize="13sp"
+                                android:text="Shadow" android:maxLines="1"/>
+                            <Button android:id="@+id/dexForms" style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                                android:paddingStart="2dp" android:paddingEnd="2dp" android:paddingLeft="2dp" android:paddingRight="2dp" android:minWidth="0dp" android:letterSpacing="0" android:textSize="13sp"
+                                android:text="Forms" android:maxLines="1"/>
                         </com.google.android.material.button.MaterialButtonToggleGroup>
                         <TextView android:id="@+id/dexHint" style="@style/PokePal.Caption"
                             android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -278,9 +344,15 @@
                         <Button android:id="@+id/scanBtn" style="@style/PokePal.Button"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:text="Scan Pokédex"/>
+                        <Button android:id="@+id/viewMissingBtn" style="@style/PokePal.Button.Tonal"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"/>
                         <Button android:id="@+id/scanFileBtn" style="@style/PokePal.Button.Tonal"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:text="Scan an existing recording"/>
+                        <Button android:id="@+id/rescanBtn" style="@style/PokePal.Button.Tonal"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:visibility="gone"
+                            android:text="Rescan last recording"/>
                         <Button android:id="@+id/clearBtn" style="@style/PokePal.Button.Outlined"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:text="Clear scanned watchlist"/>
@@ -309,8 +381,10 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- Bottom action bar -->
+    <!-- Bottom action bar: shown only when there are unsaved changes or missing permissions -->
     <LinearLayout
+        android:id="@+id/actionBar"
+        android:visibility="gone"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:background="?attr/colorSurfaceContainer"
@@ -320,10 +394,10 @@
         <Button android:id="@+id/permBtn" style="@style/PokePal.Button.Outlined"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:layout_marginEnd="6dp"
-            android:text="Permissions"/>
+            android:text="Grant permissions"/>
         <Button android:id="@+id/saveBtn" style="@style/PokePal.Button"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:layout_marginStart="6dp"
-            android:text="Save"/>
+            android:text="Save changes"/>
     </LinearLayout>
 </LinearLayout>
