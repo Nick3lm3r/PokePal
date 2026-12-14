@@ -1,6 +1,8 @@
 package com.example.stepraid
 
 import android.content.Context
+import org.json.JSONObject
+import java.time.Instant
 
 object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("stepraid", Context.MODE_PRIVATE)
@@ -91,6 +93,31 @@ object Prefs {
 
     fun lastSpreadEnd(c: Context): Long = p(c).getLong("lastSpreadEnd", 0L)
     fun setLastSpreadEnd(c: Context, v: Long) = p(c).edit().putLong("lastSpreadEnd", v).apply()
+
+    fun pendingWatchReading(c: Context): WatchWriter.Reading? {
+        val json = p(c).getString("pendingWatchReading", null) ?: return null
+        val value = JSONObject(json)
+        return WatchWriter.Reading(
+            value.getString("id"), Instant.ofEpochMilli(value.getLong("start")),
+            Instant.ofEpochMilli(value.getLong("end")), value.getLong("steps"), value.getDouble("distanceM")
+        )
+    }
+
+    fun setPendingWatchReading(c: Context, r: WatchWriter.Reading) {
+        val value = JSONObject().put("id", r.readingId).put("start", r.start.toEpochMilli())
+            .put("end", r.end.toEpochMilli()).put("steps", r.steps).put("distanceM", r.distanceM)
+        check(p(c).edit().putString("pendingWatchReading", value.toString()).commit()) {
+            "Could not save pending simulated watch reading"
+        }
+    }
+
+    fun completeWatchReading(c: Context, r: WatchWriter.Reading) {
+        check(p(c).edit().putLong("lastSpreadEnd", r.end.toEpochMilli())
+            .remove("pendingWatchReading").commit()) { "Could not save simulated watch progress" }
+    }
+
+    fun watchTrialStatus(c: Context): String = p(c).getString("watchTrialStatus", "No trial activity yet")!!
+    fun setWatchTrialStatus(c: Context, v: String) = p(c).edit().putString("watchTrialStatus", v).apply()
 
     fun lastStepWrite(c: Context): String = p(c).getString("lastStepWrite", "never") ?: "never"
     fun setLastStepWrite(c: Context, v: String) = p(c).edit().putString("lastStepWrite", v).apply()

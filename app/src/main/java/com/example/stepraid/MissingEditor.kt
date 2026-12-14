@@ -2,23 +2,25 @@ package com.example.stepraid
 
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import kotlinx.coroutines.launch
 
 /**
- * Bottom sheet for one starred list. Chips show what is on it; ✕ removes one.
+ * Bottom sheet for one starred list. Checkboxes show and change which entries are on it.
  * The field is a dropdown of only the valid options for that list (every species for Regular and
  * Shadow, only species with that form for Mega and Gigantamax), so a typo can't be added.
  * Every change is saved immediately; [onChanged] runs after each one.
@@ -58,40 +60,53 @@ object MissingEditor {
         val input = view.findViewById<MaterialAutoCompleteTextView>(R.id.sheetInput)
         val add = view.findViewById<Button>(R.id.sheetAdd)
         val empty = view.findViewById<TextView>(R.id.sheetEmpty)
-        val chips = view.findViewById<ChipGroup>(R.id.sheetChips)
+        val list = view.findViewById<RecyclerView>(R.id.sheetEntries)
 
-        caption.text = "${options.size} Pokémon can go on this list. Pick one from the dropdown to add it, " +
-            "tap ✕ to remove one. Typing also filters the list below."
+        caption.text = "${options.size} Pokémon can go on this list. Check the ones you want; " +
+            "typing filters the list."
         input.setAdapter(ArrayAdapter(activity, android.R.layout.simple_list_item_1, options.map { it.title }))
 
-        fun entries(): List<Entry> =
-            Prefs.missing(activity, dex)
-                .map { k -> byKey[k] ?: Entry(k, Int.MAX_VALUE, dex.prefix + k.replaceFirstChar(Char::uppercase)) }
-                .sortedWith(compareBy({ it.num }, { it.title }))
+        var shown = emptyList<Entry>()
+        val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+                object : RecyclerView.ViewHolder(CheckBox(parent.context).apply {
+                    layoutParams = RecyclerView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                }) {}
+
+            override fun getItemCount() = shown.size
+
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                val e = shown[position]
+                val check = holder.itemView as CheckBox
+                check.setOnCheckedChangeListener(null)
+                check.text = if (e.num == Int.MAX_VALUE) e.title else "#%03d %s".format(e.num, e.title)
+                check.isChecked = e.key in Prefs.missing(activity, dex)
+                check.setOnCheckedChangeListener { _, checked ->
+                    val selected = Prefs.missing(activity, dex)
+                    Prefs.setMissing(activity, dex, if (checked) selected + e.key else selected - e.key)
+                    title.text = "${dex.label} list: ${Prefs.missing(activity, dex).size}"
+                    onChanged()
+                }
+            }
+        }
+        list.layoutManager = LinearLayoutManager(activity)
+        list.adapter = adapter
 
         fun render() {
-            val all = entries()
+            val selected = Prefs.missing(activity, dex)
+            val unknown = selected.filterNot { it in byKey }
+                .map { Entry(it, Int.MAX_VALUE, dex.prefix + it.replaceFirstChar(Char::uppercase)) }
+            val all = (options + unknown).sortedWith(compareBy({ it.num }, { it.title }))
             val q = Species.key(input.text.toString())
-            val shown = if (q.isEmpty()) all else all.filter { it.key.contains(q) }
-            title.text = "${dex.label} list: ${all.size}"
-            chips.removeAllViews()
-            for (e in shown) {
-                chips.addView(Chip(activity).apply {
-                    text = if (e.num == Int.MAX_VALUE) e.title else "#%03d %s".format(e.num, e.title)
-                    isCloseIconVisible = true
-                    setOnCloseIconClickListener {
-                        Prefs.setMissing(activity, dex, Prefs.missing(activity, dex) - e.key)
-                        onChanged()
-                        render()
-                    }
-                })
+            shown = if (q.isEmpty()) all else all.filter {
+                Species.key(it.key).contains(q) || Species.key(it.title).contains(q)
             }
+            title.text = "${dex.label} list: ${selected.size}"
+            adapter.notifyDataSetChanged()
             empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
-            empty.text = when {
-                all.isEmpty() -> "Nothing on this list yet." +
-                    (if (dex.scannable) " Scan the ${dex.label} Pokédex or pick one above." else " Pick one above.")
-                else -> "Nothing on the list matches. Pick it from the dropdown to add it."
-            }
+            empty.text = if (all.isEmpty()) "No Pokémon available." else "No Pokémon match your search."
         }
 
         fun addTyped() {

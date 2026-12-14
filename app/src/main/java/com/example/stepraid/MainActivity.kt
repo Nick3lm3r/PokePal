@@ -208,6 +208,7 @@ class MainActivity : AppCompatActivity() {
         if (::raidsPanel.isInitialized) raidsPanel.refresh()
         // Permissions can be granted or revoked in system settings while we are away
         checkPermissions()
+        findViewById<TextView>(R.id.watchTrialStatus).text = Prefs.watchTrialStatus(this)
         // Recording stopped from the system "stop sharing" control while we were in the background
         ScreenRecordService.takeStopped()?.let { scanDex(Uri.fromFile(it)) }
     }
@@ -255,7 +256,6 @@ class MainActivity : AppCompatActivity() {
         updateRunOptions()
         dailySwitch.setOnCheckedChangeListener { _, on -> onRunSwitch(if (on) "daily" else null) }
         spreadSwitch.setOnCheckedChangeListener { _, on -> onRunSwitch(if (on) "spread" else null) }
-
         findViewById<EditText>(R.id.intervalInput).setText(Prefs.intervalMin(this).toString())
         findViewById<EditText>(R.id.strideInput).setText(Prefs.strideM(this).toString())
         // Save shows up only while one of these differs from what is saved
@@ -283,7 +283,7 @@ class MainActivity : AppCompatActivity() {
             save()
             val n = Prefs.kmToSteps(this, km).coerceIn(1, 100000)
             lifecycleScope.launch {
-                val err = try { StepWriter.writeOnce(this@MainActivity, n, mins) } catch (e: Exception) { e.message }
+                val err = try { StepWriter.writeOnce(this@MainActivity, n, mins) } catch (e: Exception) { e.message ?: e.javaClass.simpleName }
                 status.text = err?.let { "One-time write failed: $it" } ?: "Added $km km."
                 refreshStatus(keep = true)
             }
@@ -349,24 +349,10 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.permBtn).setOnClickListener { requestPermissions() }
 
-        findViewById<Button>(R.id.watchTestBtn).setOnClickListener { btn ->
-            val out = findViewById<TextView>(R.id.watchTestResult)
-            btn.isEnabled = false
-            out.visibility = View.VISIBLE
-            out.text = "Testing…"
-            lifecycleScope.launch {
-                out.text = try {
-                    val r = WatchWriter.selfTest(this@MainActivity)
-                    if (r.contains("method=2 device=1; distance: method=2 device=1")) "Passed. $r" else "Failed. $r"
-                } catch (e: Exception) { "Failed: ${e.message}" }
-                btn.isEnabled = true
-            }
-        }
-
         findViewById<Button>(R.id.stepsNowBtn).setOnClickListener {
             save()
             lifecycleScope.launch {
-                val err = try { StepWriter.writeToday(this@MainActivity) } catch (e: Exception) { e.message }
+                val err = try { StepWriter.writeToday(this@MainActivity) } catch (e: Exception) { e.message ?: e.javaClass.simpleName }
                 status.text = err?.let { "Distance write failed: $it" } ?: "Today's distance written."
                 refreshStatus(keep = true)
             }

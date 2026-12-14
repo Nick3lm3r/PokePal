@@ -1,12 +1,9 @@
 package com.example.stepraid
 
 import android.content.Context
-import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.StepsRecord
-import androidx.health.connect.client.records.metadata.Metadata
-import androidx.health.connect.client.units.Length
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -27,34 +24,16 @@ object StepWriter {
     /** Writes a steps record and a matching distance record. Returns an error message or null. */
     private suspend fun write(ctx: Context, start: Instant, end: Instant, steps: Long, id: String): String? {
         if (steps < 1) return null
-        if (HealthConnectClient.getSdkStatus(ctx) != HealthConnectClient.SDK_AVAILABLE)
-            return "Health Connect not available"
-        val client = HealthConnectClient.getOrCreate(ctx)
-        if (!client.permissionController.getGrantedPermissions().containsAll(PERMISSIONS))
-            return "Permissions not granted (steps and distance)"
-
-        val zone = ZoneId.systemDefault()
-        val so = zone.rules.getOffset(start)
-        val eo = zone.rules.getOffset(end)
-        client.insertRecords(
-            listOf(
-                StepsRecord(
-                    count = steps,
-                    startTime = start, startZoneOffset = so,
-                    endTime = end, endZoneOffset = eo,
-                    metadata = Metadata.manualEntry(clientRecordId = "$id-steps")
-                ),
-                DistanceRecord(
-                    distance = Length.meters(steps * Prefs.strideM(ctx).toDouble()),
-                    startTime = start, startZoneOffset = so,
-                    endTime = end, endZoneOffset = eo,
-                    metadata = Metadata.manualEntry(clientRecordId = "$id-dist")
-                )
-            )
+        val reading = WatchWriter.Reading(
+            id, start, end, steps, steps * Prefs.strideM(ctx).toDouble(), end.toEpochMilli()
         )
+        WatchWriter.write(ctx, simulatedWatch, reading, clientRecordIdPrefix = "")
         Prefs.setLastStepWrite(ctx, LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d HH:mm")))
+        logReading(ctx, reading)
         return null
     }
+
+    private val simulatedWatch = WatchWriter.WatchInfo("Poke Pal", "SIMULATED watch")
 
     /** Daily mode: one record from midnight to now. Same id per day, so re-running replaces it. */
     suspend fun writeToday(ctx: Context): String? {
@@ -72,6 +51,10 @@ object StepWriter {
      * A run after the window closes writes whatever remains up to the window end.
      */
     suspend fun writeSpread(ctx: Context): String? {
+        Prefs.pendingWatchReading(ctx)?.let {
+            writeSimulatedWatch(ctx, it)
+            return null
+        }
         val zone = ZoneId.systemDefault()
         val day = LocalDate.now(zone).atStartOfDay(zone)
         val ws = day.plusMinutes(Prefs.windowStart(ctx).toLong()).toInstant()
@@ -87,9 +70,28 @@ object StepWriter {
 
         val share = Duration.between(last, effNow).seconds.toDouble() / Duration.between(ws, we).seconds
         val steps = (Prefs.steps(ctx) * share).roundToLong()
-        val err = write(ctx, last, effNow, steps, "stepraid-s-${effNow.toEpochMilli()}")
-        if (err == null) Prefs.setLastSpreadEnd(ctx, effNow.toEpochMilli())
-        return err
+        if (steps > 0) {
+            val r = WatchWriter.Reading(
+                "simulation-${last.toEpochMilli()}-${effNow.toEpochMilli()}",
+                last, effNow, steps, steps * Prefs.strideM(ctx).toDouble()
+            )
+            Prefs.setPendingWatchReading(ctx, r)
+            writeSimulatedWatch(ctx, checkNotNull(Prefs.pendingWatchReading(ctx)))
+            return null
+        }
+        Prefs.setLastSpreadEnd(ctx, effNow.toEpochMilli())
+        return null
+    }
+
+    private suspend fun writeSimulatedWatch(ctx: Context, r: WatchWriter.Reading) {
+        WatchWriter.write(ctx, simulatedWatch, r)
+        Prefs.completeWatchReading(ctx, r)
+        Prefs.setLastStepWrite(ctx, LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d HH:mm")))
+        logReading(ctx, r)
+    }
+
+    private fun logReading(ctx: Context, r: WatchWriter.Reading) {
+        WatchTrialLog.record(ctx, "WRITE id=${r.readingId} start=${r.start} end=${r.end} steps=${r.steps} distance_m=${r.distanceM}")
     }
 
     /** One-time: [steps] spread over the last [minutes] minutes (stretched if that would be too fast a pace). */

@@ -3,6 +3,7 @@ package com.example.stepraid
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
@@ -12,8 +13,7 @@ import java.time.ZoneId
 
 /**
  * Writes readings reported by the watch to Health Connect, labeled as recorded automatically by a watch.
- * Only real sensor readings from the watch should come through here. The app's own Daily, Spread and
- * one-time runs stay manual entries in [StepWriter].
+ * Real sensor readings and generated readings from [StepWriter] use this writer.
  */
 object WatchWriter {
     /** One reading window from the watch. [readingId] must be unique per window so a resend replaces it. */
@@ -22,7 +22,8 @@ object WatchWriter {
         val start: Instant,
         val end: Instant,
         val steps: Long,
-        val distanceM: Double
+        val distanceM: Double,
+        val version: Long = 0
     )
 
     /** Identity of the watch hardware, as the watch reports it. */
@@ -32,7 +33,9 @@ object WatchWriter {
         Device(type = Device.TYPE_WATCH, manufacturer = w.manufacturer, model = w.model)
 
     /** Writes a steps record and a distance record for [r]. Returns the inserted record ids, or throws. */
-    suspend fun write(ctx: Context, watch: WatchInfo, r: Reading): List<String> {
+    suspend fun write(
+        ctx: Context, watch: WatchInfo, r: Reading, clientRecordIdPrefix: String = "watch-"
+    ): List<String> {
         require(r.end.isAfter(r.start)) { "Reading end must be after start" }
         require(r.steps >= 0 && r.distanceM >= 0) { "Steps and distance must not be negative" }
         if (HealthConnectClient.getSdkStatus(ctx) != HealthConnectClient.SDK_AVAILABLE)
@@ -41,17 +44,23 @@ object WatchWriter {
         if (!client.permissionController.getGrantedPermissions().containsAll(StepWriter.PERMISSIONS))
             error("Permissions not granted (steps and distance)")
 
+        val records = records(watch, r, clientRecordIdPrefix)
+        if (records.isEmpty()) return emptyList()
+        return client.insertRecords(records).recordIdsList
+    }
+
+    internal fun records(watch: WatchInfo, r: Reading, clientRecordIdPrefix: String = "watch-"): List<Record> {
         val zone = ZoneId.systemDefault()
         val so = zone.rules.getOffset(r.start)
         val eo = zone.rules.getOffset(r.end)
         val dev = device(watch)
-        val records = buildList {
+        return buildList {
             if (r.steps > 0) add(
                 StepsRecord(
                     count = r.steps,
                     startTime = r.start, startZoneOffset = so,
                     endTime = r.end, endZoneOffset = eo,
-                    metadata = Metadata.autoRecorded(device = dev, clientRecordId = "watch-${r.readingId}-steps")
+                    metadata = Metadata.autoRecorded(device = dev, clientRecordId = "$clientRecordIdPrefix${r.readingId}-steps", clientRecordVersion = r.version)
                 )
             )
             if (r.distanceM > 0) add(
@@ -59,12 +68,10 @@ object WatchWriter {
                     distance = Length.meters(r.distanceM),
                     startTime = r.start, startZoneOffset = so,
                     endTime = r.end, endZoneOffset = eo,
-                    metadata = Metadata.autoRecorded(device = dev, clientRecordId = "watch-${r.readingId}-dist")
+                    metadata = Metadata.autoRecorded(device = dev, clientRecordId = "$clientRecordIdPrefix${r.readingId}-dist", clientRecordVersion = r.version)
                 )
             )
         }
-        if (records.isEmpty()) return emptyList()
-        return client.insertRecords(records).recordIdsList
     }
 
     /**

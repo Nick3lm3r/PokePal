@@ -2,7 +2,7 @@ package com.example.stepraid
 
 /**
  * Alternate forms of legendaries that appear as their own raid or battle bosses, such as Black Kyurem
- * or Crowned Sword Zacian. They have their own list (Dex.FORMS) and the "Fancy forms" alert category.
+ * or Crowned Sword Zacian. They have their own list (Dex.FORMS) and the "Forms" alert category.
  *
  * A boss name matches a form when its words contain the species and every word of the form, in any
  * order, so "Black Kyurem", "Kyurem (Black)" and "Tornadus (Therian Forme)" all match.

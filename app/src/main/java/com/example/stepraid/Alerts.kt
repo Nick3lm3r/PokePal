@@ -12,7 +12,7 @@ enum class AlertCat(val label: String) {
     MEGA("Mega"),
     GMAX("Gigantamax"),
     SHADOW("Shadow"),
-    FORMS("Fancy forms");
+    FORMS("Forms");
 }
 
 /**
@@ -74,7 +74,7 @@ class AlertRules(val cats: Set<AlertCat>, private val lists: Missing) {
         if (AlertCat.MEGA in cats && (form == Species.Form.MEGA || tier?.startsWith("Mega") == true)) out += AlertCat.MEGA
         if (AlertCat.GMAX in cats && form == Species.Form.GMAX) out += AlertCat.GMAX
         if (AlertCat.SHADOW in cats && SHADOW.containsMatchIn(name) && SpecialForms.match(name)?.key != "calyrex-shadow") out += AlertCat.SHADOW
-        if (AlertCat.FORMS in cats && SpecialForms.match(name) != null) out += AlertCat.FORMS
+        if (AlertCat.FORMS in cats && SpecialForms.match(name)?.key in lists.forms) out += AlertCat.FORMS
         if (AlertCat.ALL in cats && out.isEmpty()) out += AlertCat.ALL
         return out
     }
