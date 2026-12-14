@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <TextView style="@style/PokePal.SectionTitle"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="GPS settings"/>
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/spoofingSwitch"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="56dp" android:text="Spoofing"
+            android:textAppearance="?attr/textAppearanceBodyLarge"/>
+        <TextView style="@style/PokePal.Caption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Show the Spoofing tab. Turning this off stops GPS and saves any captured walk samples."/>
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/rootedSwitch"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="56dp" android:text="Rooted"
+            android:textAppearance="?attr/textAppearanceBodyLarge"/>
+        <TextView style="@style/PokePal.Caption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Off: normal Android mock GPS. On: require the companion root hook on Android 16 / API 36 to clear the mock flag. Root alone is not enough."/>
+        <Button android:id="@+id/gpsPermissions" style="@style/PokePal.Button.Tonal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Grant GPS permission"/>
+        <Button android:id="@+id/healthPermissions" style="@style/PokePal.Button.Tonal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Health Connect permissions"/>
+        <Button android:id="@+id/gpsDeveloperOptions" style="@style/PokePal.Button.Outlined"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Open Developer options"/>
+        <TextView style="@style/PokePal.SectionTitle"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Setup instructions"/>
+        <TextView style="@style/PokePal.Caption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Standard / non-rooted GPS:\n1. Enable Spoofing and leave Rooted off.\n2. Tap Grant GPS permission and allow precise location. Enable device location.\n3. In Developer options, select Poke Pal as the mock location app.\n4. Open Spoofing, choose a saved waypoint, then select Walk or Fly. Locations retain the mock flag."/>
+        <TextView style="@style/PokePal.Caption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Rooted GPS (Android 16 / API 36 only):\n1. Use a compatible root setup with Magisk, Zygisk and Vector.\n2. Install both Poke Pal and the separate Poke Pal GPS root hook APK.\n3. In Vector, enable the hook for System Framework (android) only, then reboot.\n4. Grant precise GPS permission and select Poke Pal as the mock location app in Developer options.\n5. Enable Spoofing and Rooted here. Start a trip and check for: Root hook verified: isMock=false.\nMissing or incompatible hook support stops the trip instead of falling back to mock GPS."/>
+        <TextView style="@style/PokePal.Caption"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Android 17 is not supported by this root hook. Rooting can erase data and affect banking apps, device integrity and game compatibility. Test on an isolated emulator first. All generated locations remain simulated; Pokémon GO acceptance is not guaranteed. GPS permission is separate from Health Connect permissions."/>
+    </LinearLayout>
+</ScrollView>

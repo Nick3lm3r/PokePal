@@ -24,12 +24,18 @@ import kotlin.math.min
 class GpsService : Service() {
     companion object {
         const val TRAVEL = "gps.travel"
+        const val FLY = "gps.fly"
+        const val ADJUST_FLY = "gps.fly.adjust"
         const val REPLAY = "gps.replay"
         const val RECORD = "gps.record"
         const val STOP = "gps.stop"
         private const val CHANNEL = "gps-session"
         private const val NOTIFICATION = 21
         @Volatile var active = false
+            private set
+        @Volatile var flying = false
+            private set
+        @Volatile var flyPoint: GpsPoint? = null
             private set
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("gps-session", Context.MODE_PRIVATE)
         fun status(ctx: Context) = prefs(ctx).getString("status", "No GPS session yet").orEmpty()
@@ -42,6 +48,7 @@ class GpsService : Service() {
     private var recording = false
     private val ownedProviders = mutableListOf<String>()
     private var wakeLock: PowerManager.WakeLock? = null
+    private val flyAdjustments = Channel<GpsPoint>(Channel.CONFLATED)
 
     override fun onCreate() {
         super.onCreate()
@@ -59,11 +66,26 @@ class GpsService : Service() {
             if (running == null) stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == ADJUST_FLY) {
+            try {
+                check(flying && running?.isActive == true) { "Start Fly before adjusting its location" }
+                val point = GpsPoint(intent.getDoubleExtra("lat", Double.NaN), intent.getDoubleExtra("lon", Double.NaN))
+                flyAdjustments.trySend(point).getOrThrow()
+            } catch (e: IllegalArgumentException) {
+                android.util.Log.e("GpsService", "Invalid Fly adjustment", e)
+                update("Fly adjustment failed: ${e.message}")
+            } catch (e: IllegalStateException) {
+                android.util.Log.e("GpsService", "Fly adjustment unavailable", e)
+                update("Fly adjustment failed: ${e.message}")
+            }
+            if (running?.isActive != true) stopSelf()
+            return START_NOT_STICKY
+        }
         if (running?.isActive == true) {
             update("A GPS session is already running; stop it before starting another")
             return START_NOT_STICKY
         }
-        if (intent == null || intent.action !in setOf(TRAVEL, REPLAY, RECORD)) {
+        if (intent == null || intent.action !in setOf(TRAVEL, FLY, REPLAY, RECORD)) {
             update("GPS session failed: unknown action")
             stopSelf()
             return START_NOT_STICKY
@@ -74,6 +96,7 @@ class GpsService : Service() {
         active = true
         running = scope.launch {
             try {
+                check(Prefs.spoofingEnabled(this@GpsService)) { "Enable Spoofing in GPS settings first" }
                 check(GpsLocation.permitted(this@GpsService)) { "Precise location permission is required" }
                 ServiceCompat.startForeground(
                     this@GpsService, NOTIFICATION, notification("Preparing GPS session"),
@@ -81,6 +104,7 @@ class GpsService : Service() {
                 )
                 wakeLock = getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PokePal:GpsSession").apply {
+                        setReferenceCounted(false)
                         acquire(24 * 60 * 60 * 1000L)
                     }
                 if (intent.action == RECORD) record(intent.getStringExtra("name").orEmpty())
@@ -93,6 +117,8 @@ class GpsService : Service() {
                 android.util.Log.e("GpsService", "GPS session failed", e)
                 update("GPS session failed: ${e.message ?: e.javaClass.simpleName}")
             } finally {
+                flying = false
+                flyPoint = null
                 cleanProviders()
                 wakeLock?.let { if (it.isHeld) it.release() }
                 active = false
@@ -145,6 +171,10 @@ class GpsService : Service() {
     }
 
     private suspend fun simulate(intent: Intent) {
+        val rooted = Prefs.rootedGps(this)
+        check(!rooted || Build.VERSION.SDK_INT == 36) {
+            "The rooted GPS backend currently supports Android 16 / API 36 only"
+        }
         requireMockAuthorization()
         val recorded = if (intent.action == REPLAY) withContext(Dispatchers.IO) {
             GpsStore(this@GpsService).use { it.route(intent.getLongExtra("walk", -1)) }
@@ -153,43 +183,81 @@ class GpsService : Service() {
             intent.getDoubleExtra("lat", Double.NaN), intent.getDoubleExtra("lon", Double.NaN)
         ) else null
         val stayMs = intent.getLongExtra("stayMs", 0)
-        require(stayMs in 0..86_400_000L) { "Stay duration must be between 0 and 1,440 minutes" }
+        if (intent.action == TRAVEL) require(stayMs in 0..86_400_000L) { "Stay duration must be between 0 and 1,440 minutes" }
         update("Waiting for a fresh real starting location (up to 45 seconds)")
         val origin = GpsLocation.fresh(this)
         if (stopRequested) {
             update("GPS session stopped before simulation")
             return
         }
-        val route = if (recorded != null) GpsRoute.replay(origin, recorded)
-            else GpsRoute.trip(origin, checkNotNull(destination), stayMs)
-        require(route.durationMs <= 86_400_000L) { "Trip including the return must fit within 24 hours" }
+        val route = when {
+            recorded != null -> GpsRoute.replay(origin, recorded)
+            intent.action == FLY -> null
+            else -> GpsRoute.trip(origin, checkNotNull(destination), stayMs, roam = true)
+        }
+        if (route != null) require(route.durationMs <= 86_400_000L) { "Trip including the return must fit within 24 hours" }
         installProviders()
-        val started = SystemClock.elapsedRealtime()
-        var previous = origin
-        var previousElapsed = 0L
-        while (!stopRequested) {
-            val elapsed = min(SystemClock.elapsedRealtime() - started, route.durationMs)
-            val point = route.at(elapsed)
-            val speed = if (elapsed > previousElapsed) previous.distanceTo(point) * 1000 / (elapsed - previousElapsed) else 0.0
-            val manager = getSystemService(LocationManager::class.java)
-            ownedProviders.forEach { provider ->
-                manager.setTestProviderLocation(provider, Location(provider).apply {
-                    latitude = point.lat; longitude = point.lon
-                    accuracy = 5f
-                    time = System.currentTimeMillis()
-                    elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-                    this.speed = speed.toFloat()
-                })
+        GpsBackend(this, ownedProviders.toList(), rooted).use { backend ->
+            update("Verifying ${if (rooted) "rooted" else "mock"} GPS backend at the real starting point")
+            backend.verify(origin)
+            val flags = if (rooted) "Root hook verified: isMock=false; data is still simulated."
+                else "Android mock GPS: isMock=true."
+            if (intent.action == FLY) {
+                fly(checkNotNull(destination), backend, flags)
+                return@use
             }
-            if (elapsed == route.durationMs) break
-            if (elapsed / 5_000 != previousElapsed / 5_000 || elapsed == 0L) {
-                update("Simulated GPS active: ${elapsed / 1000}s / ${route.durationMs / 1000}s (includes return). Locations are mock.")
+            checkNotNull(route)
+            val started = SystemClock.elapsedRealtime()
+            var previous = origin
+            var previousElapsed = 0L
+            while (!stopRequested) {
+                val elapsed = min(SystemClock.elapsedRealtime() - started, route.durationMs)
+                val point = route.at(elapsed)
+                val speed = if (elapsed > previousElapsed) previous.distanceTo(point) * 1000 / (elapsed - previousElapsed) else 0.0
+                backend.emit(point, speed)
+                if (elapsed == route.durationMs) break
+                if (elapsed / 5_000 != previousElapsed / 5_000 || elapsed == 0L) {
+                    update("Simulated GPS active: ${elapsed / 1000}s / ${route.durationMs / 1000}s (includes return). $flags")
+                }
+                previous = point
+                previousElapsed = elapsed
+                delay(min(1_000L, route.durationMs - elapsed))
+            }
+        }
+        update(if (stopRequested) "Simulation stopped; restoring device location" else "Returned to start; restoring device location")
+    }
+
+    private suspend fun fly(destination: GpsPoint, backend: GpsBackend, flags: String) {
+        val flight = GpsFlight(destination)
+        val started = SystemClock.elapsedRealtime()
+        var previous = destination
+        var previousElapsed = 0L
+        var renewedAt = 0L
+        backend.emit(destination, 0.0)
+        flyPoint = destination
+        flying = true
+        update("Fly active: roaming within 2 metres until Stop. Select another map point to walk there. $flags")
+        while (!stopRequested) {
+            delay(1_000)
+            val elapsed = SystemClock.elapsedRealtime() - started
+            val adjustment = flyAdjustments.tryReceive().getOrNull()
+            if (adjustment != null) flight.walkTo(adjustment, elapsed)
+            val point = flight.at(elapsed)
+            val speed = previous.distanceTo(point) * 1000 / (elapsed - previousElapsed)
+            backend.emit(point, speed)
+            flyPoint = point
+            if (adjustment != null || elapsed / 5_000 != previousElapsed / 5_000) {
+                val movement = if (flight.walking) "walking to selected waypoint at 4.7 km/h"
+                    else "roaming within 2 metres"
+                update("Fly active: $movement until Stop. You can select another map point at any time. $flags")
+            }
+            if (elapsed - renewedAt >= 3_600_000) {
+                checkNotNull(wakeLock).acquire(24 * 60 * 60 * 1000L)
+                renewedAt = elapsed
             }
             previous = point
             previousElapsed = elapsed
-            delay(min(1_000L, route.durationMs - elapsed))
         }
-        update(if (stopRequested) "Simulation stopped; restoring device location" else "Returned to start; restoring device location")
     }
 
     @Suppress("DEPRECATION")
@@ -251,8 +319,11 @@ class GpsService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        flyAdjustments.close()
         cleanProviders()
         active = false
+        flying = false
+        flyPoint = null
         super.onDestroy()
     }
 }

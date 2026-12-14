@@ -35,20 +35,33 @@ class SpoofingPanel(private val activity: AppCompatActivity) : DefaultLifecycleO
     private var marker: Marker? = null
     private var pending: (() -> Unit)? = null
     private var lastActive = GpsService.active
+    private var lastFlying = false
     private var locating = false
     private val permission = activity.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         val action = pending
         pending = null
         if (GpsLocation.permitted(activity)) action?.invoke()
-        else status.text = "Precise location permission is required. Allow precise location in app settings."
+        else {
+            status.text = "Precise location permission is required. Allow precise location in app settings."
+            Toast.makeText(activity, status.text, Toast.LENGTH_LONG).show()
+        }
     }
 
     fun setup() {
+        refreshBackend()
         val mode = activity.findViewById<MaterialButtonToggleGroup>(R.id.gpsMode)
         mode.addOnButtonCheckedListener { _, id, checked ->
             if (checked) showMode(id)
         }
         showMode(mode.checkedButtonId)
+        val movement = activity.findViewById<MaterialButtonToggleGroup>(R.id.gpsMovement)
+        movement.check(if (Prefs.flyToWaypoint(activity)) R.id.gpsMoveFly else R.id.gpsMoveWalk)
+        movement.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) {
+                Prefs.setFlyToWaypoint(activity, id == R.id.gpsMoveFly)
+                refreshMovement()
+            }
+        }
         map.setTileSource(XYTileSource(
             "PokePalOSM", 0, 19, 256, ".png",
             arrayOf("https://tile.openstreetmap.org/"), "\u00a9 OpenStreetMap contributors"
@@ -67,7 +80,15 @@ class SpoofingPanel(private val activity: AppCompatActivity) : DefaultLifecycleO
                 activity.findViewById<TextView>(R.id.gpsPicked).text =
                     "Selected: %.6f, %.6f".format(p.latitude, p.longitude)
                 map.invalidate()
-                promptMapWaypoint(point)
+                if (GpsService.flying) {
+                    AlertDialog.Builder(activity)
+                        .setTitle("Adjust Fly location")
+                        .setMessage("Walk here at 4.7 km/h, then roam within 2 metres until Stop. You can select another point after arrival or while moving.")
+                        .setPositiveButton("Walk here") { _, _ -> adjustFlight(point) }
+                        .setNeutralButton("Save waypoint") { _, _ -> promptMapWaypoint(point) }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                } else promptMapWaypoint(point)
                 return true
             }
         }))
@@ -78,10 +99,10 @@ class SpoofingPanel(private val activity: AppCompatActivity) : DefaultLifecycleO
             )
             false
         }
+        refreshMovement()
         activity.lifecycle.addObserver(this)
         activity.findViewById<Button>(R.id.gpsSettings).setOnClickListener {
-            try { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
-            catch (e: android.content.ActivityNotFoundException) { status.text = "Developer options unavailable: ${e.message}" }
+            openDeveloperOptions()
         }
         activity.findViewById<Button>(R.id.gpsCenter).setOnClickListener {
             realLocation { point ->
@@ -100,11 +121,23 @@ class SpoofingPanel(private val activity: AppCompatActivity) : DefaultLifecycleO
                 Toast.makeText(activity, status.text, Toast.LENGTH_LONG).show()
             } else promptMapWaypoint(point)
         }
+        activity.findViewById<Button>(R.id.gpsAdjustFly).setOnClickListener {
+            val point = selected
+            if (point == null) {
+                status.text = "Long-press the map to select a point first"
+                Toast.makeText(activity, status.text, Toast.LENGTH_LONG).show()
+            } else adjustFlight(point)
+        }
+        activity.findViewById<Button>(R.id.gpsCenterFly).setOnClickListener { centerFlight() }
         activity.findViewById<Button>(R.id.gpsTravel).setOnClickListener {
             val waypoint = activity.findViewById<Spinner>(R.id.gpsWaypoints).selectedItem as? GpsStore.Waypoint
             val minutes = activity.findViewById<EditText>(R.id.gpsStay).text.toString().toLongOrNull()
+            val fly = Prefs.flyToWaypoint(activity)
             when {
                 waypoint == null -> status.text = "Save and select a waypoint first"
+                GpsService.flying -> adjustFlight(waypoint.point)
+                fly -> start(Intent(activity, GpsService::class.java).setAction(GpsService.FLY)
+                    .putExtra("lat", waypoint.point.lat).putExtra("lon", waypoint.point.lon))
                 minutes == null || minutes !in 0..1440 -> status.text = "Enter a stay duration between 0 and 1,440 minutes"
                 else -> start(Intent(activity, GpsService::class.java).setAction(GpsService.TRAVEL)
                     .putExtra("lat", waypoint.point.lat).putExtra("lon", waypoint.point.lon).putExtra("stayMs", minutes * 60_000))
@@ -137,6 +170,7 @@ class SpoofingPanel(private val activity: AppCompatActivity) : DefaultLifecycleO
                             }
                         }
                     }
+                    refreshMovement()
                     lastActive = GpsService.active
                     delay(1_000)
                 }
@@ -145,6 +179,69 @@ class SpoofingPanel(private val activity: AppCompatActivity) : DefaultLifecycleO
         status.text = GpsService.status(activity) +
             (if (!GpsService.active) "\nNo active session. Previously interrupted recordings may be partial." else "")
         task { load(selectedWalkId = GpsService.recordedWalkId(activity)) }
+    }
+
+    fun refreshBackend() {
+        activity.findViewById<TextView>(R.id.gpsBackend).text =
+            if (Prefs.rootedGps(activity)) "Backend: Rooted GPS; companion hook verification required. Data is still simulated."
+            else "Backend: Android mock GPS (isMock=true)."
+    }
+
+    fun requestGpsPermissions() = permitted {
+        Toast.makeText(activity, "Precise GPS permission granted", Toast.LENGTH_SHORT).show()
+    }
+
+    fun openDeveloperOptions() {
+        try { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+        catch (e: android.content.ActivityNotFoundException) {
+            status.text = "Developer options unavailable: ${e.message}"
+            Toast.makeText(activity, status.text, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun refreshMovement() {
+        val flying = GpsService.flying
+        val fly = Prefs.flyToWaypoint(activity)
+        activity.findViewById<View>(R.id.gpsStay).visibility = if (fly || flying) View.GONE else View.VISIBLE
+        activity.findViewById<View>(R.id.gpsAdjustFly).visibility = if (flying) View.VISIBLE else View.GONE
+        activity.findViewById<View>(R.id.gpsCenterFly).visibility = if (flying) View.VISIBLE else View.GONE
+        if (flying && !lastFlying) centerFlight()
+        lastFlying = flying
+        activity.findViewById<Button>(R.id.gpsTravel).text = when {
+            flying -> "Walk Fly location to saved waypoint"
+            fly -> "Fly to waypoint until Stop"
+            else -> "Travel, roam, then return"
+        }
+        activity.findViewById<TextView>(R.id.gpsTravelHint).text = when {
+            flying -> "Fly is active. Pick a saved waypoint or long-press another point in Map mode to walk there at 4.7 km/h, then roam within 2 metres until Stop. Keep adding or selecting waypoints after arrival."
+            fly -> "Jumps instantly to the waypoint, then roams within 2 metres until Stop. During Fly, select another map point to walk there. Stop restores device location without a return walk."
+            else -> "Starts at your fresh real location, walks directly at 4.7 km/h, roams within 2 metres during the timed stay, then returns. Generated locations may be rejected by other apps."
+        }
+    }
+
+    private fun centerFlight() {
+        val point = GpsService.flyPoint
+        if (point == null) {
+            status.text = "No active Fly location; start Fly first"
+            Toast.makeText(activity, status.text, Toast.LENGTH_LONG).show()
+            return
+        }
+        map.controller.setZoom(19.0)
+        map.controller.setCenter(GeoPoint(point.lat, point.lon))
+    }
+
+    private fun adjustFlight(point: GpsPoint) {
+        if (!GpsService.flying) {
+            status.text = "Start Fly before adjusting its location"
+            Toast.makeText(activity, status.text, Toast.LENGTH_LONG).show()
+            return
+        }
+        task {
+            activity.startService(Intent(activity, GpsService::class.java).setAction(GpsService.ADJUST_FLY)
+                .putExtra("lat", point.lat).putExtra("lon", point.lon))
+            status.text = "Requested walking adjustment; Fly will keep running after arrival"
+            Toast.makeText(activity, status.text, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showMode(id: Int) {

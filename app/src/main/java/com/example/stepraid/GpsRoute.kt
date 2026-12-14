@@ -24,7 +24,12 @@ data class GpsPoint(val lat: Double, val lon: Double) {
         val b = Math.toRadians(other.lat)
         val delta = Math.toRadians(other.lon - lon)
         val bearing = atan2(sin(delta) * cos(b), cos(a) * sin(b) - sin(a) * cos(b) * cos(delta))
-        val angle = distanceTo(other) / 6_371_000.0 * fraction
+        return offset(distanceTo(other) * fraction, bearing)
+    }
+
+    fun offset(distanceM: Double, bearing: Double): GpsPoint {
+        val a = Math.toRadians(lat)
+        val angle = distanceM / 6_371_000.0
         val resultLat = asin((sin(a) * cos(angle) + cos(a) * sin(angle) * cos(bearing)).coerceIn(-1.0, 1.0))
         val resultLon = Math.toRadians(lon) +
             atan2(sin(bearing) * sin(angle) * cos(a), cos(angle) - sin(a) * sin(resultLat))
@@ -55,18 +60,40 @@ class GpsRoute(val samples: List<GpsSample>) {
 
     companion object {
         const val WALK_MPS = 4.7 / 3.6
+        const val ROAM_RADIUS_M = 2.0
 
-        fun trip(origin: GpsPoint, destination: GpsPoint, stayMs: Long): GpsRoute {
-            require(stayMs >= 0) { "Stay duration must not be negative" }
-            val points = mutableListOf(GpsSample(origin, 0))
-            fun travel(to: GpsPoint) {
-                val last = points.last()
-                val duration = ceil(last.point.distanceTo(to) / WALK_MPS * 1000).toLong().coerceAtLeast(1)
-                points += GpsSample(to, Math.addExact(last.ms, duration))
+        fun walk(origin: GpsPoint, destination: GpsPoint): GpsRoute {
+            val duration = ceil(origin.distanceTo(destination) / WALK_MPS * 1000).toLong().coerceAtLeast(1)
+            return GpsRoute(listOf(GpsSample(origin, 0), GpsSample(destination, duration)))
+        }
+
+        fun roam(center: GpsPoint, durationMs: Long): GpsRoute {
+            require(durationMs > 0) { "Roaming duration must be positive" }
+            val points = mutableListOf(GpsSample(center, 0))
+            val fullLegMs = ceil(ROAM_RADIUS_M / WALK_MPS * 1000).toLong()
+            var direction = 0
+            while (durationMs - points.last().ms >= 2) {
+                val start = points.last().ms
+                val legMs = min(fullLegMs, (durationMs - start) / 2)
+                val radius = min(ROAM_RADIUS_M, WALK_MPS * legMs / 1000)
+                points += GpsSample(center.offset(radius, direction * PI / 2), start + legMs)
+                points += GpsSample(center, start + legMs * 2)
+                direction = (direction + 1) % 4
             }
-            travel(destination)
-            if (stayMs > 0) points += GpsSample(destination, Math.addExact(points.last().ms, stayMs))
-            travel(origin)
+            if (points.last().ms < durationMs) points += GpsSample(center, durationMs)
+            return GpsRoute(points)
+        }
+
+        fun trip(origin: GpsPoint, destination: GpsPoint, stayMs: Long, roam: Boolean = false): GpsRoute {
+            require(stayMs >= 0) { "Stay duration must not be negative" }
+            val points = walk(origin, destination).samples.toMutableList()
+            val arrival = points.last().ms
+            if (stayMs > 0) {
+                if (roam) points += GpsRoute.roam(destination, stayMs).samples.drop(1)
+                    .map { it.copy(ms = Math.addExact(arrival, it.ms)) }
+                else points += GpsSample(destination, Math.addExact(arrival, stayMs))
+            }
+            points += GpsSample(origin, Math.addExact(points.last().ms, walk(destination, origin).durationMs))
             return GpsRoute(points)
         }
 

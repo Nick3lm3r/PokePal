@@ -17,6 +17,8 @@
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:minWidth="0dp" android:text="Walk"/>
     </com.google.android.material.button.MaterialButtonToggleGroup>
+    <TextView android:id="@+id/gpsBackend" style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
     <TextView android:id="@+id/gpsStatus" style="@style/PokePal.Caption"
         android:layout_width="match_parent" android:layout_height="wrap_content"/>
     <Button android:id="@+id/gpsStop" style="@style/PokePal.Button.Outlined"
@@ -30,15 +32,25 @@
         android:text="Use a saved waypoint"/>
     <Spinner android:id="@+id/gpsWaypoints"
         android:layout_width="match_parent" android:layout_height="48dp"/>
+    <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/gpsMovement"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:singleSelection="true" app:selectionRequired="true" app:checkedButton="@id/gpsMoveWalk">
+        <Button android:id="@+id/gpsMoveWalk" style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="Walking"/>
+        <Button android:id="@+id/gpsMoveFly" style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="Fly until Stop"/>
+    </com.google.android.material.button.MaterialButtonToggleGroup>
     <EditText android:id="@+id/gpsStay"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:hint="Minutes at waypoint (0-1440)" android:inputType="number" android:text="5"/>
     <Button android:id="@+id/gpsTravel" style="@style/PokePal.Button"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="Travel, stay, then return"/>
-    <TextView style="@style/PokePal.Caption"
+    <TextView android:id="@+id/gpsTravelHint" style="@style/PokePal.Caption"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Starts at your fresh real location, travels in a straight line at 4.7 km/h, stays, then returns. Locations remain marked as mock; other apps may reject them."/>
+        android:text="Starts at your fresh real location, walks directly at 4.7 km/h, roams within 2 metres during the stay, then returns. Generated locations may be rejected by other apps."/>
     </LinearLayout>
     <LinearLayout android:id="@+id/gpsWaypointAddControls"
         android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -49,12 +61,18 @@
     <LinearLayout android:id="@+id/gpsMapControls"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical">
+    <Button android:id="@+id/gpsAdjustFly" style="@style/PokePal.Button.Tonal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Walk Fly location to selected map point" android:visibility="gone"/>
+    <Button android:id="@+id/gpsCenterFly" style="@style/PokePal.Button.Tonal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Center map on Fly location" android:visibility="gone"/>
     <Button android:id="@+id/gpsSaveMap" style="@style/PokePal.Button"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="Save waypoint"/>
     <TextView style="@style/PokePal.Caption"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Long-press the map to select a point and open its save popup. You can also tap Save waypoint above to reopen it. The saved waypoint is selected above, ready to use. Visible map tiles are requested from OpenStreetMap. Locations and walks stay in private app storage, excluded from backup."/>
+        android:text="Long-press the map to select a point. During Fly, choose Walk here to move there or Save waypoint to keep it. Otherwise the save popup opens. Save waypoint above reopens that popup. You can keep adding waypoints and walking to new points after arrival, without stopping Fly. Visible tiles come from OpenStreetMap; saved locations stay in private storage, excluded from backup."/>
     <org.osmdroid.views.MapView android:id="@+id/gpsMap"
         android:layout_width="match_parent" android:layout_height="360dp"
         android:contentDescription="OpenStreetMap waypoint selector"/>
@@ -86,7 +104,7 @@
         android:text="Travel to start, replay walk, then return"/>
     <TextView style="@style/PokePal.Caption"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Starts from your fresh real location. Replay uses simulated locations marked as mock; other apps may reject them."/>
+        android:text="Starts from your fresh real location. Replay uses generated locations; other apps may reject them even with the rooted hook."/>
     <TextView style="@style/PokePal.SectionTitle"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="Add a walk"/>
@@ -105,11 +123,11 @@
         android:text="Setup and limitations"/>
     <TextView style="@style/PokePal.Caption"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Test only. GPS simulation affects other apps and remains marked as mock; root does not hide this. Select Poke Pal as your mock location app in Developer options. Pokémon GO acceptance is not guaranteed. Trips use straight lines, not walking directions."/>
+        android:text="Test only. GPS simulation affects other apps. Select Poke Pal as your mock location app in Developer options. Rooted mode also needs the companion system hook and verifies delivery before travel; it does not fall back to mock GPS. These are generated locations, not real measurements. Pokémon GO acceptance is not guaranteed. Trips use straight lines, not walking directions."/>
     <Button android:id="@+id/gpsSettings" style="@style/PokePal.Button.Tonal"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="Open Developer options"/>
     <TextView style="@style/PokePal.Caption"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Recording and simulation cannot run together. Start with GPS enabled and a fresh real location. Recording saves fixes as they arrive, including timing gaps. Replay preserves timestamps and stops. A force-stop may leave a partial walk. Stop ends simulation immediately; natural completion returns to the real starting point. GPS sessions do not add Health Connect distance."/>
+        android:text="Recording and simulation cannot run together. Start with GPS enabled and a fresh real location. Replay preserves recorded timestamps and stops. A force-stop may leave a partial walk. Walking trips return to the real start. Fly jumps instantly, then roams within 2 metres until Stop; later map adjustments walk directly at 4.7 km/h. Stop restores device location without walking back. GPS sessions do not add Health Connect distance. Full setup instructions are in Settings at the top right."/>
 </LinearLayout>

@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationCompat
+import com.example.stepraid.gps.GpsProtocol
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,6 +31,8 @@ object GpsLocation {
             override fun onLocationChanged(location: Location) {
                 val age = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
                 when {
+                    location.extras?.getBoolean(GpsProtocol.SIMULATED) == true ->
+                        onProblem("Ignoring Poke Pal simulated location; waiting for a real fix")
                     LocationCompat.isMock(location) -> onProblem("Ignoring mock location; waiting for a real GPS fix")
                     age < 0 || age > 30_000_000_000L -> onProblem("Ignoring stale location; waiting for a fresh fix")
                     !location.hasAccuracy() || !location.accuracy.isFinite() || location.accuracy > 100 ->

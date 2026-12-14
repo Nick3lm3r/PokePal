@@ -19,6 +19,13 @@ object Prefs {
     fun tab(c: Context): Int = p(c).getInt("tab", 0)
     fun setTab(c: Context, v: Int) = p(c).edit().putInt("tab", v).apply()
 
+    fun spoofingEnabled(c: Context) = p(c).getBoolean("spoofingEnabled", false)
+    fun setSpoofingEnabled(c: Context, enabled: Boolean) = p(c).edit().putBoolean("spoofingEnabled", enabled).apply()
+    fun rootedGps(c: Context) = p(c).getBoolean("rootedGps", false)
+    fun setRootedGps(c: Context, enabled: Boolean) = p(c).edit().putBoolean("rootedGps", enabled).apply()
+    fun flyToWaypoint(c: Context) = p(c).getBoolean("flyToWaypoint", false)
+    fun setFlyToWaypoint(c: Context, enabled: Boolean) = p(c).edit().putBoolean("flyToWaypoint", enabled).apply()
+
     /** Old free-text watchlist; only read once to seed the starred list. */
     private fun watch(c: Context): Set<String> = p(c).getStringSet("watch", emptySet()) ?: emptySet()
 

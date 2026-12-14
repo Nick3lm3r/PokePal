@@ -16,6 +16,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -246,15 +247,54 @@ class MainActivity : AppCompatActivity() {
         }
         val tabs = findViewById<TabLayout>(R.id.tabs)
         tabLayout = tabs
+        fun updateSpoofingTab() {
+            if (Prefs.spoofingEnabled(this) && tabs.tabCount == 3) {
+                tabs.addTab(tabs.newTab().setText("Spoofing"), false)
+            } else if (!Prefs.spoofingEnabled(this) && tabs.tabCount > 3) {
+                if (tabs.selectedTabPosition == 3) tabs.getTabAt(0)?.select()
+                tabs.removeTabAt(3)
+            }
+        }
+        updateSpoofingTab()
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(t: TabLayout.Tab) { showTab(t.position); Prefs.setTab(this@MainActivity, t.position) }
             override fun onTabUnselected(t: TabLayout.Tab) {}
             override fun onTabReselected(t: TabLayout.Tab) {}
         })
-        val startTab = Prefs.tab(this).coerceIn(0, tabPages.size - 1)
+        val startTab = Prefs.tab(this).takeIf { it in 0 until tabs.tabCount } ?: 0
         tabs.getTabAt(startTab)?.select()
         showTab(startTab)
-        SpoofingPanel(this).setup()
+        Prefs.setTab(this, startTab)
+        val spoofingPanel = SpoofingPanel(this).also { it.setup() }
+        findViewById<View>(R.id.settingsButton).setOnClickListener {
+            val settings = layoutInflater.inflate(R.layout.dialog_settings, null)
+            val spoofingSwitch = settings.findViewById<MaterialSwitch>(R.id.spoofingSwitch)
+            val rootedSwitch = settings.findViewById<MaterialSwitch>(R.id.rootedSwitch)
+            spoofingSwitch.isChecked = Prefs.spoofingEnabled(this)
+            rootedSwitch.isChecked = Prefs.rootedGps(this)
+            spoofingSwitch.setOnCheckedChangeListener { _, enabled ->
+                Prefs.setSpoofingEnabled(this, enabled)
+                if (!enabled && GpsService.active) {
+                    startService(Intent(this, GpsService::class.java).setAction(GpsService.STOP))
+                }
+                updateSpoofingTab()
+            }
+            rootedSwitch.setOnCheckedChangeListener { _, enabled ->
+                if (GpsService.active) {
+                    if (enabled != Prefs.rootedGps(this)) {
+                        rootedSwitch.isChecked = Prefs.rootedGps(this)
+                        Toast.makeText(this, "Stop the GPS session before changing Rooted mode", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    Prefs.setRootedGps(this, enabled)
+                    spoofingPanel.refreshBackend()
+                }
+            }
+            settings.findViewById<Button>(R.id.gpsPermissions).setOnClickListener { spoofingPanel.requestGpsPermissions() }
+            settings.findViewById<Button>(R.id.healthPermissions).setOnClickListener { requestPermissions() }
+            settings.findViewById<Button>(R.id.gpsDeveloperOptions).setOnClickListener { spoofingPanel.openDeveloperOptions() }
+            AlertDialog.Builder(this).setTitle("Settings").setView(settings).setPositiveButton("Done", null).show()
+        }
 
         kmInput.setText(Prefs.dailyKm(this).toString())
 

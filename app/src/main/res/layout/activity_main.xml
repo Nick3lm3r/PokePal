@@ -34,6 +34,11 @@
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="#E6FFFFFF"/>
             </LinearLayout>
+            <ImageButton android:id="@+id/settingsButton"
+                android:layout_width="48dp" android:layout_height="48dp"
+                android:src="@android:drawable/ic_menu_preferences"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                app:tint="#FFFFFF" android:contentDescription="Settings"/>
         </LinearLayout>
 
         <com.google.android.material.tabs.TabLayout android:id="@+id/tabs"
@@ -55,9 +60,6 @@
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="Pokédex"/>
-            <com.google.android.material.tabs.TabItem
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Spoofing"/>
         </com.google.android.material.tabs.TabLayout>
     </LinearLayout>
 
