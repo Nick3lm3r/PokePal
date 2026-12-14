@@ -8,9 +8,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.app.TimePickerDialog
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -18,6 +18,9 @@ import androidx.core.content.ContextCompat
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -26,7 +29,9 @@ class MainActivity : AppCompatActivity() {
 
     companion object { private const val POGO = "com.nianticlabs.pokemongo" }
 
-    private lateinit var stepsInput: EditText
+    private lateinit var kmInput: EditText
+    private lateinit var dailySwitch: MaterialSwitch
+    private lateinit var spreadSwitch: MaterialSwitch
     private lateinit var watchInput: EditText
     private lateinit var status: TextView
 
@@ -92,9 +97,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateScanButton() {
+        val label = Prefs.dexType(this).label
         findViewById<Button>(R.id.scanBtn).text =
             if (ScreenRecordService.isRecording) "Stop recording and scan"
-            else "Scan Pokédex (opens Pokémon GO and records the screen)"
+            else "Scan $label Pokédex"
+        // Don't let the dex change while a recording for it is running
+        findViewById<MaterialButtonToggleGroup>(R.id.dexToggle).isEnabled = !ScreenRecordService.isRecording
+        for (id in listOf(R.id.dexRegular, R.id.dexMega, R.id.dexGmax))
+            findViewById<View>(id).isEnabled = !ScreenRecordService.isRecording
+    }
+
+    private fun updateDexLabels() {
+        val d = Prefs.dexType(this)
+        findViewById<Button>(R.id.clearBtn).text = "Clear ${d.label} list"
+        findViewById<TextView>(R.id.dexHint).text = when (d) {
+            Dex.REGULAR -> "Missing Pokémon alert for any form of that species in raids."
+            Dex.MEGA -> "Open the Mega section of the Pokédex. Missing Megas alert only for Mega raids."
+            Dex.GMAX -> "Open the Gigantamax section of the Pokédex. Missing ones alert only when a Gigantamax boss is listed."
+        }
+        updateScanButton()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -113,17 +134,34 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        stepsInput = findViewById(R.id.stepsInput)
+        kmInput = findViewById(R.id.kmInput)
         watchInput = findViewById(R.id.watchInput)
         status = findViewById(R.id.status)
 
-        stepsInput.setText(Prefs.steps(this).toString())
+        val tabPages = listOf<View>(findViewById(R.id.tabDistance), findViewById(R.id.tabRaids), findViewById(R.id.tabDex))
+        fun showTab(i: Int) { tabPages.forEachIndexed { j, v -> v.visibility = if (i == j) View.VISIBLE else View.GONE } }
+        val tabs = findViewById<TabLayout>(R.id.tabs)
+        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(t: TabLayout.Tab) { showTab(t.position); Prefs.setTab(this@MainActivity, t.position) }
+            override fun onTabUnselected(t: TabLayout.Tab) {}
+            override fun onTabReselected(t: TabLayout.Tab) {}
+        })
+        val startTab = Prefs.tab(this).coerceIn(0, tabPages.size - 1)
+        tabs.getTabAt(startTab)?.select()
+        showTab(startTab)
+
+        kmInput.setText(Prefs.dailyKm(this).toString())
         watchInput.setText(Prefs.watch(this).joinToString(", "))
 
-        val modeGroup = findViewById<RadioGroup>(R.id.modeGroup)
-        modeGroup.check(
-            when (Prefs.mode(this)) { "spread" -> R.id.modeSpread; "off" -> R.id.modeOff; else -> R.id.modeDaily }
-        )
+        // Daily and Spread runs: at most one on. Flipping a switch saves and schedules immediately.
+        dailySwitch = findViewById(R.id.dailySwitch)
+        spreadSwitch = findViewById(R.id.spreadSwitch)
+        dailySwitch.isChecked = Prefs.mode(this) == "daily"
+        spreadSwitch.isChecked = Prefs.mode(this) == "spread"
+        updateRunOptions()
+        dailySwitch.setOnCheckedChangeListener { _, on -> onRunSwitch(if (on) "daily" else null) }
+        spreadSwitch.setOnCheckedChangeListener { _, on -> onRunSwitch(if (on) "spread" else null) }
+
         findViewById<EditText>(R.id.intervalInput).setText(Prefs.intervalMin(this).toString())
         findViewById<EditText>(R.id.strideInput).setText(Prefs.strideM(this).toString())
 
@@ -131,8 +169,8 @@ class MainActivity : AppCompatActivity() {
         val winEndBtn = findViewById<Button>(R.id.winEndBtn)
         fun fmt(m: Int) = "%02d:%02d".format(m / 60, m % 60)
         fun updateWindowLabels() {
-            winStartBtn.text = "Spread window starts: ${fmt(Prefs.windowStart(this))}"
-            winEndBtn.text = "Spread window ends: ${fmt(Prefs.windowEnd(this))}"
+            winStartBtn.text = "From ${fmt(Prefs.windowStart(this))}"
+            winEndBtn.text = "Until ${fmt(Prefs.windowEnd(this))}"
         }
         updateWindowLabels()
         fun pick(current: Int, onPicked: (Int) -> Unit) =
@@ -142,13 +180,14 @@ class MainActivity : AppCompatActivity() {
         winEndBtn.setOnClickListener { pick(Prefs.windowEnd(this)) { Prefs.setWindowEnd(this, it) } }
 
         findViewById<Button>(R.id.onceBtn).setOnClickListener {
-            val n = findViewById<EditText>(R.id.onceSteps).text.toString().toLongOrNull()
+            val km = findViewById<EditText>(R.id.onceKm).text.toString().toDoubleOrNull()
             val mins = findViewById<EditText>(R.id.onceMinutes).text.toString().toLongOrNull()
-            if (n == null || n < 1) { status.text = "Enter how many steps to add."; return@setOnClickListener }
+            if (km == null || km <= 0) { status.text = "Enter how many km to add."; return@setOnClickListener }
             save()
+            val n = Prefs.kmToSteps(this, km).coerceIn(1, 100000)
             lifecycleScope.launch {
-                val err = try { StepWriter.writeOnce(this@MainActivity, n.coerceAtMost(100000), mins) } catch (e: Exception) { e.message }
-                status.text = err?.let { "One-time write failed: $it" } ?: "Added $n steps."
+                val err = try { StepWriter.writeOnce(this@MainActivity, n, mins) } catch (e: Exception) { e.message }
+                status.text = err?.let { "One-time write failed: $it" } ?: "Added $km km."
                 refreshStatus(keep = true)
             }
         }
@@ -157,16 +196,29 @@ class MainActivity : AppCompatActivity() {
             if (ScreenRecordService.isRecording) stopRecordingAndScan() else startDexRecording()
         }
         findViewById<Button>(R.id.scanFileBtn).setOnClickListener { pickVideo.launch("video/*") }
+        // Which dex the scan reads; each dex keeps its own missing list
+        val dexToggle = findViewById<MaterialButtonToggleGroup>(R.id.dexToggle)
+        val dexButtons = mapOf(Dex.REGULAR to R.id.dexRegular, Dex.MEGA to R.id.dexMega, Dex.GMAX to R.id.dexGmax)
+        dexToggle.check(dexButtons.getValue(Prefs.dexType(this)))
+        dexToggle.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            Prefs.setDexType(this, dexButtons.entries.first { it.value == id }.key)
+            updateDexLabels()
+            refreshStatus()
+        }
+        updateDexLabels()
+
         findViewById<Button>(R.id.clearBtn).setOnClickListener {
-            Prefs.setMissing(this, emptySet())
-            Prefs.setScanSummary(this, "cleared")
+            val d = Prefs.dexType(this)
+            Prefs.setMissing(this, d, emptySet())
+            Prefs.setScanSummary(this, d, "cleared")
             refreshStatus()
         }
 
         val timeBtn = findViewById<Button>(R.id.timeBtn)
         fun updateTimeLabel() {
             val m = Prefs.raidMinuteOfDay(this)
-            timeBtn.text = "Daily raid check and notification time: %02d:%02d".format(m / 60, m % 60)
+            timeBtn.text = "Check and notify at %02d:%02d".format(m / 60, m % 60)
         }
         updateTimeLabel()
         timeBtn.setOnClickListener {
@@ -186,7 +238,7 @@ class MainActivity : AppCompatActivity() {
             save()
             lifecycleScope.launch {
                 val err = try { StepWriter.writeToday(this@MainActivity) } catch (e: Exception) { e.message }
-                status.text = err?.let { "Step write failed: $it" } ?: "Steps written."
+                status.text = err?.let { "Distance write failed: $it" } ?: "Today's distance written."
                 refreshStatus(keep = true)
             }
         }
@@ -220,20 +272,24 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 status.text = "Loading Pokédex list..."
+                val type = Prefs.dexType(this@MainActivity)
                 val dex = Species.dex(this@MainActivity)
-                val r = DexScanner.scan(this@MainActivity, uri) { status.text = it }
+                val r = DexScanner.scan(this@MainActivity, uri, type.fillGaps) { status.text = "${type.label} dex: $it" }
                 if (r.read == 0) {
                     status.text = "No Pokédex numbers found in that video (${r.frames} frames). " +
-                        "Record the Pokédex grid while scrolling slowly."
+                        "Record the ${type.label} Pokédex grid while scrolling slowly."
                     return@launch
                 }
                 val keys = r.missing.mapNotNull { dex[it] }.map { Species.key(it) }.toSet()
-                Prefs.setMissing(this@MainActivity, keys)
+                Prefs.setMissing(this@MainActivity, type, keys)
                 val sample = r.missing.sorted().take(8).mapNotNull { dex[it] }.joinToString { Species.title(it) }
-                val summary = "#${r.low} to #${r.high}: ${r.read} read, ${r.caught.size} caught, " +
-                    "${r.missing.size} on watchlist (${r.unread.size} unreadable counted as missing). " +
-                    "First missing: $sample"
-                Prefs.setScanSummary(this@MainActivity, summary)
+                val summary = if (type.fillGaps)
+                    "#${r.low} to #${r.high}: ${r.read} read, ${r.caught.size} caught, " +
+                        "${r.missing.size} on watchlist (${r.unread.size} unreadable counted as missing). " +
+                        "First missing: $sample"
+                else
+                    "${r.read} read, ${r.caught.size} caught, ${r.missing.size} missing. First missing: $sample"
+                Prefs.setScanSummary(this@MainActivity, type, summary)
                 refreshStatus()
             } catch (e: Exception) {
                 status.text = "Scan failed: ${e.message}"
@@ -241,14 +297,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var switching = false
+
+    private fun currentMode() = when {
+        dailySwitch.isChecked -> "daily"
+        spreadSwitch.isChecked -> "spread"
+        else -> "off"
+    }
+
+    /** [turnedOn] is the run just switched on, or null when a run was switched off. */
+    private fun onRunSwitch(turnedOn: String?) {
+        if (switching) return
+        switching = true
+        if (turnedOn == "daily") spreadSwitch.isChecked = false
+        if (turnedOn == "spread") dailySwitch.isChecked = false
+        switching = false
+        save()
+        Scheduler.schedule(this)
+        updateRunOptions()
+        status.text = when (currentMode()) {
+            "daily" -> "Daily run on. It writes around 22:00 every day."
+            "spread" -> "Spread run on. It writes every ${Prefs.intervalMin(this)} min inside the window."
+            else -> "Automatic runs off. One-time entries still work."
+        }
+        refreshStatus(keep = true)
+    }
+
+    private fun updateRunOptions() {
+        val mode = currentMode()
+        findViewById<View>(R.id.runOptions).visibility = if (mode == "off") View.GONE else View.VISIBLE
+        findViewById<View>(R.id.spreadOptions).visibility = if (mode == "spread") View.VISIBLE else View.GONE
+        findViewById<View>(R.id.stepsNowBtn).visibility = if (mode == "daily") View.VISIBLE else View.GONE
+    }
+
     private fun save() {
-        Prefs.setSteps(this, stepsInput.text.toString().toLongOrNull()?.coerceIn(1, 100000) ?: 8000)
-        Prefs.setMode(
-            this,
-            when (findViewById<RadioGroup>(R.id.modeGroup).checkedRadioButtonId) {
-                R.id.modeSpread -> "spread"; R.id.modeOff -> "off"; else -> "daily"
-            }
-        )
+        kmInput.text.toString().toFloatOrNull()?.let { Prefs.setDailyKm(this, it) }
+        Prefs.setMode(this, currentMode())
         findViewById<EditText>(R.id.intervalInput).text.toString().toIntOrNull()
             ?.let { Prefs.setIntervalMin(this, it) }
         findViewById<EditText>(R.id.strideInput).text.toString().toFloatOrNull()
@@ -286,9 +370,10 @@ class MainActivity : AppCompatActivity() {
             if (!keep) status.text = ""
             status.append(
                 (if (status.text.isEmpty()) "" else "\n\n") +
-                    "Health Connect steps permission: $hc\n" +
-                    "Pokédex scan: ${Prefs.scanSummary(this@MainActivity)}\n" +
-                    "Last step write: ${Prefs.lastStepWrite(this@MainActivity)}\n" +
+                    "Health Connect access: $hc\n" +
+                    "Automatic run: ${when (Prefs.mode(this@MainActivity)) { "daily" -> "daily"; "spread" -> "spread"; else -> "off" }}\n" +
+                    "Last distance write: ${Prefs.lastStepWrite(this@MainActivity)}\n" +
+                    Dex.entries.joinToString("") { "${it.label} dex: ${Prefs.scanSummary(this@MainActivity, it)}\n" } +
                     "Last raid check: ${Prefs.lastRaidCheck(this@MainActivity)}"
             )
         }

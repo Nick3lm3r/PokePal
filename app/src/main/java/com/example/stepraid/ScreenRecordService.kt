@@ -71,7 +71,7 @@ class ScreenRecordService : Service() {
             start(code, data)
             instance = this
         } catch (e: Exception) {
-            Prefs.setScanSummary(this, "recording failed to start: ${e.message}")
+            Prefs.setScanSummary(this, Prefs.dexType(this), "recording failed to start: ${e.message}")
             release()
             stopSelf()
         }

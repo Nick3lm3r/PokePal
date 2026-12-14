@@ -10,7 +10,9 @@ Step logging modes (pick in the app, then "Save and schedule"):
 - Spread: every N minutes (15 minimum) inside a daily window (default 08:00 to 22:00), it writes the slice of the daily total
   matching the time elapsed. The total reaches your daily number when the window closes.
 - One-time: add N steps over a chosen number of minutes. Paces above 150 steps/min are stretched to a longer duration.
-Distance is written with every record (steps x stride length) because some apps use distance, not steps.
+All amounts are entered in km. Each write adds a distance record and a steps record (km / stride length),
+because Health Connect and some apps use steps, others use distance.
+The app has three tabs: Distance, Raids and Pokédex. Save, permissions and status are shared below them.
 After updating, tap "Grant permissions" again: distance is a new permission.
 Raids (live and upcoming) are checked once a day at the time you pick in the app (default 09:00); the notification arrives then. Live alerts fire once per Pokemon and tier per day; upcoming alerts fire once per event.
 Turn off battery optimization for the app so Android doesn't delay the workers.

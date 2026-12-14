@@ -28,8 +28,8 @@ object RaidChecker {
         }
     }
 
-    fun isWatched(name: String, watch: List<String>, missing: Set<String>) =
-        watch.any { name.lowercase().contains(it) } || Species.key(name) in missing
+    fun isWatched(name: String, watch: List<String>, missing: Missing) =
+        watch.any { name.lowercase().contains(it) } || missing.matches(name)
 
     /** Returns the raids that newly matched the watchlist (and notifies). Throws on network failure. */
     fun check(ctx: Context): List<Raid> {

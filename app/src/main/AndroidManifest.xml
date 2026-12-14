@@ -15,8 +15,10 @@
 
     <application
         android:allowBackup="true"
-        android:label="StepRaid"
-        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+        android:label="Poke Pal"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.PokePal">
 
         <service
             android:name=".ScreenRecordService"

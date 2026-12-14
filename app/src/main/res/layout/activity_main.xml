@@ -1,90 +1,329 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:orientation="vertical"
+    android:background="?android:attr/colorBackground">
+
+    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp">
+        android:orientation="vertical"
+        android:background="@drawable/header_bg"
+        android:paddingStart="20dp" android:paddingEnd="20dp"
+        android:paddingTop="18dp">
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Steps per day" android:textSize="18sp" android:textStyle="bold"/>
-        <EditText android:id="@+id/stepsInput"
+        <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:hint="Steps per day (e.g. 8000)" android:inputType="number"/>
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView
+                android:layout_width="48dp" android:layout_height="48dp"
+                android:src="@mipmap/ic_launcher"
+                android:contentDescription="@null"/>
+            <LinearLayout
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="14dp" android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Poke Pal"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textStyle="bold" android:textColor="#FFFFFF"/>
+                <TextView
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Distance · Raids · Pokédex"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="#E6FFFFFF"/>
+            </LinearLayout>
+        </LinearLayout>
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="How to log steps" android:textSize="18sp" android:textStyle="bold"/>
-        <RadioGroup android:id="@+id/modeGroup"
-            android:layout_width="match_parent" android:layout_height="wrap_content">
-            <RadioButton android:id="@+id/modeDaily" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Daily: one record around 22:00"/>
-            <RadioButton android:id="@+id/modeSpread" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Spread: a little all through the day"/>
-            <RadioButton android:id="@+id/modeOff" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="Off (one-time entries only)"/>
-        </RadioGroup>
-        <EditText android:id="@+id/intervalInput"
+        <com.google.android.material.tabs.TabLayout android:id="@+id/tabs"
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:hint="Spread: minutes between writes (15 or more)" android:inputType="number"/>
-        <Button android:id="@+id/winStartBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"/>
-        <Button android:id="@+id/winEndBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"/>
-        <EditText android:id="@+id/strideInput"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:hint="Stride length in meters (0.75)" android:inputType="numberDecimal"/>
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="One-time entry" android:textSize="18sp" android:textStyle="bold"/>
-        <EditText android:id="@+id/onceSteps"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:hint="Steps to add" android:inputType="number"/>
-        <EditText android:id="@+id/onceMinutes"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:hint="Over how many minutes (blank = automatic)" android:inputType="number"/>
-        <Button android:id="@+id/onceBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Add one-time steps"/>
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="Raid watchlist" android:textSize="18sp" android:textStyle="bold"/>
-        <EditText android:id="@+id/watchInput"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:hint="Comma separated: Mewtwo, Rayquaza, Mega Gengar"
-            android:inputType="textMultiLine"/>
-
-        <Button android:id="@+id/scanBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" android:text="Scan Pokédex (opens Pokémon GO and records the screen)"/>
-        <Button android:id="@+id/scanFileBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Scan an existing screen recording"/>
-        <Button android:id="@+id/clearBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Clear generated watchlist"/>
-
-        <Button android:id="@+id/timeBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"/>
-
-        <Button android:id="@+id/saveBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" android:text="Save and schedule"/>
-        <Button android:id="@+id/permBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Grant permissions"/>
-        <Button android:id="@+id/stepsNowBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Write today's steps now"/>
-        <Button android:id="@+id/raidNowBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Check raids now (live + upcoming)"/>
-
-        <TextView android:id="@+id/status"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" android:textSize="15sp"/>
+            android:layout_marginTop="10dp"
+            android:background="@android:color/transparent"
+            app:tabMode="fixed" app:tabGravity="fill"
+            app:tabTextColor="#CCFFFFFF" app:tabSelectedTextColor="#FFFFFF"
+            app:tabIndicatorColor="#FFFFFF" app:tabIndicatorHeight="3dp"
+            app:tabIndicatorFullWidth="false"
+            app:tabRippleColor="#33FFFFFF"
+            app:tabTextAppearance="?attr/textAppearanceTitleSmall">
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Distance"/>
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Raids"/>
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Pokédex"/>
+        </com.google.android.material.tabs.TabLayout>
     </LinearLayout>
-</ScrollView>
+
+    <ScrollView
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:fillViewport="true" android:clipToPadding="false">
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp" android:paddingEnd="16dp"
+            android:paddingTop="16dp" android:paddingBottom="8dp">
+
+            <!-- ===== Distance tab ===== -->
+            <LinearLayout android:id="@+id/tabDistance"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Automatic runs"/>
+                        <TextView style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Only one can be on. It keeps running every day until you switch it off."/>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/dailySwitch"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:minHeight="56dp"
+                            android:text="Daily run\nOne record around 22:00"
+                            android:textAppearance="?attr/textAppearanceBodyLarge"/>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/spreadSwitch"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:minHeight="56dp"
+                            android:text="Spread run\nA little at a time through the day"
+                            android:textAppearance="?attr/textAppearanceBodyLarge"/>
+
+                        <!-- Shown while either run is on -->
+                        <LinearLayout android:id="@+id/runOptions"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:orientation="vertical">
+                            <com.google.android.material.textfield.TextInputLayout style="@style/PokePal.Field"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:hint="Distance per day" app:suffixText="km">
+                                <com.google.android.material.textfield.TextInputEditText android:id="@+id/kmInput"
+                                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                                    android:inputType="numberDecimal"/>
+                            </com.google.android.material.textfield.TextInputLayout>
+                        </LinearLayout>
+
+                        <!-- Shown while the spread run is on -->
+                        <LinearLayout android:id="@+id/spreadOptions"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:orientation="vertical">
+                            <com.google.android.material.textfield.TextInputLayout style="@style/PokePal.Field"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:hint="Time between writes (15 or more)" app:suffixText="min">
+                                <com.google.android.material.textfield.TextInputEditText android:id="@+id/intervalInput"
+                                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                                    android:inputType="number"/>
+                            </com.google.android.material.textfield.TextInputLayout>
+                            <LinearLayout
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:orientation="horizontal">
+                                <Button android:id="@+id/winStartBtn" style="@style/PokePal.Button.Tonal"
+                                    android:layout_width="0dp" android:layout_height="wrap_content"
+                                    android:layout_weight="1" android:layout_marginEnd="4dp"/>
+                                <Button android:id="@+id/winEndBtn" style="@style/PokePal.Button.Tonal"
+                                    android:layout_width="0dp" android:layout_height="wrap_content"
+                                    android:layout_weight="1" android:layout_marginStart="4dp"/>
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- Shown while the daily run is on -->
+                        <Button android:id="@+id/stepsNowBtn" style="@style/PokePal.Button.Tonal"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Write today's distance now"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="One-time entry"/>
+                        <TextView style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Adds distance ending now. Works with or without a run switched on."/>
+                        <LinearLayout
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <com.google.android.material.textfield.TextInputLayout style="@style/PokePal.Field"
+                                android:layout_width="0dp" android:layout_height="wrap_content"
+                                android:layout_weight="1" android:layout_marginEnd="4dp"
+                                android:hint="Distance" app:suffixText="km">
+                                <com.google.android.material.textfield.TextInputEditText android:id="@+id/onceKm"
+                                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                                    android:inputType="numberDecimal"/>
+                            </com.google.android.material.textfield.TextInputLayout>
+                            <com.google.android.material.textfield.TextInputLayout style="@style/PokePal.Field"
+                                android:layout_width="0dp" android:layout_height="wrap_content"
+                                android:layout_weight="1" android:layout_marginStart="4dp"
+                                android:hint="Over (auto)" app:suffixText="min">
+                                <com.google.android.material.textfield.TextInputEditText android:id="@+id/onceMinutes"
+                                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                                    android:inputType="number"/>
+                            </com.google.android.material.textfield.TextInputLayout>
+                        </LinearLayout>
+                        <Button android:id="@+id/onceBtn" style="@style/PokePal.Button"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Add distance"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Stride"/>
+                        <TextView style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Used to turn km into a step count for apps that read steps."/>
+                        <com.google.android.material.textfield.TextInputLayout style="@style/PokePal.Field"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:hint="Stride length" app:suffixText="m">
+                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/strideInput"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:inputType="numberDecimal"/>
+                        </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- ===== Raids tab ===== -->
+            <LinearLayout android:id="@+id/tabRaids"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:visibility="gone">
+
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Watchlist"/>
+                        <TextView style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="You get a notification when one of these is in a live or upcoming raid."/>
+                        <com.google.android.material.textfield.TextInputLayout style="@style/PokePal.Field"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:hint="Pokémon, comma separated">
+                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/watchInput"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:inputType="textMultiLine" android:minLines="2"/>
+                        </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Daily check"/>
+                        <Button android:id="@+id/timeBtn" style="@style/PokePal.Button.Tonal"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"/>
+                        <Button android:id="@+id/raidNowBtn" style="@style/PokePal.Button"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Check raids now"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- ===== Pokédex tab ===== -->
+            <LinearLayout android:id="@+id/tabDex"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:visibility="gone">
+
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Find missing Pokémon"/>
+                        <TextView style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Pokémon GO opens and the screen is recorded. Open the Pokédex, scroll slowly to the end, then tap Stop and scan. Missing Pokémon are added to the raid watchlist."/>
+
+                        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/dexToggle"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            app:singleSelection="true" app:selectionRequired="true">
+                            <Button android:id="@+id/dexRegular" style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                                android:text="Regular"/>
+                            <Button android:id="@+id/dexMega" style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                                android:text="Mega"/>
+                            <Button android:id="@+id/dexGmax" style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                                android:text="Gigantamax" android:maxLines="1"
+                                app:autoSizeTextType="uniform" app:autoSizeMinTextSize="10sp"/>
+                        </com.google.android.material.button.MaterialButtonToggleGroup>
+                        <TextView android:id="@+id/dexHint" style="@style/PokePal.Caption"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"/>
+
+                        <Button android:id="@+id/scanBtn" style="@style/PokePal.Button"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Scan Pokédex"/>
+                        <Button android:id="@+id/scanFileBtn" style="@style/PokePal.Button.Tonal"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Scan an existing recording"/>
+                        <Button android:id="@+id/clearBtn" style="@style/PokePal.Button.Outlined"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Clear scanned watchlist"/>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <!-- ===== Status (all tabs) ===== -->
+            <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh">
+                <LinearLayout
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView style="@style/PokePal.SectionTitle"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Status"/>
+                    <TextView android:id="@+id/status"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:lineSpacingExtra="3dp"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Bottom action bar -->
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:background="?attr/colorSurfaceContainer"
+        android:elevation="8dp"
+        android:paddingStart="16dp" android:paddingEnd="16dp"
+        android:paddingTop="4dp" android:paddingBottom="12dp">
+        <Button android:id="@+id/permBtn" style="@style/PokePal.Button.Outlined"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:text="Permissions"/>
+        <Button android:id="@+id/saveBtn" style="@style/PokePal.Button"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="Save"/>
+    </LinearLayout>
+</LinearLayout>

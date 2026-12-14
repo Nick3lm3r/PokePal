@@ -22,12 +22,12 @@ object UpcomingChecker {
         val bosses: List<String>
     ) {
         fun whenText() = "${start.format(FMT)} to ${end.format(FMT)}"
-        fun matches(watch: List<String>, missing: Set<String>): Boolean {
+        fun matches(watch: List<String>, missing: Missing): Boolean {
             if (watch.any { w -> name.lowercase().contains(w) || bosses.any { it.lowercase().contains(w) } }) return true
             if (missing.isEmpty()) return false
             val base = name.replace(Regex("\\s+(Raid Hour|Raid Day)$", RegexOption.IGNORE_CASE), "")
             val parts = base.split(Regex(",\\s*(and\\s+)?|\\s+and\\s+|\\s+in\\s+"))
-            return (bosses + parts).any { Species.key(it) in missing }
+            return (bosses + parts).any { missing.matches(it) }
         }
     }
 

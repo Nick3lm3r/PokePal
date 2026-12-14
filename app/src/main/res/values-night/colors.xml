@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_red">#FF5A36</color>
+    <color name="brand_red_dark">#9E2208</color>
+    <color name="brand_red_container">#3A2420</color>
+    <color name="on_brand_red_container">#FFB4A3</color>
+
+    <color name="bg">#121214</color>
+    <color name="card">#1E1E22</color>
+    <color name="card_high">#2A2A2F</color>
+    <color name="text">#ECECEF</color>
+    <color name="text_muted">#A7A7B0</color>
+    <color name="outline">#5A5A63</color>
+    <color name="outline_variant">#34343A</color>
+</resources>

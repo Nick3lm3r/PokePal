@@ -25,6 +25,18 @@ object Species {
         return s.replace(Regex("[^a-z0-9]"), "")
     }
 
+    enum class Form { MEGA, GMAX, OTHER }
+
+    /** Which special form a boss name refers to: "Mega Gengar" and "Primal Kyogre" are MEGA, "Gigantamax Snorlax" is GMAX. */
+    fun form(raw: String): Form {
+        val s = raw.lowercase()
+        return when {
+            Regex("\\b(mega|primal)\\b").containsMatchIn(s) -> Form.MEGA
+            Regex("\\b(gigantamax|g-max|gmax)\\b").containsMatchIn(s) -> Form.GMAX
+            else -> Form.OTHER
+        }
+    }
+
     fun title(slug: String) = slug.split("-").joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
 
     /** Dex number to PokeAPI species slug. Downloaded once, then cached. */

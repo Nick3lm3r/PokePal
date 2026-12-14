@@ -38,7 +38,12 @@ object DexScanner {
         val high: Int
     )
 
-    suspend fun scan(ctx: Context, uri: Uri, onProgress: (String) -> Unit): Result =
+    /**
+     * [fillGaps]: true for the regular dex, where every number between the lowest and highest seen exists,
+     * so numbers never read are counted as missing. False for the Mega and Gigantamax dexes, which skip
+     * numbers: only tiles actually seen gray count as missing.
+     */
+    suspend fun scan(ctx: Context, uri: Uri, fillGaps: Boolean = true, onProgress: (String) -> Unit): Result =
         withContext(Dispatchers.Default) {
             val mmr = MediaMetadataRetriever()
             val rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -86,9 +91,11 @@ object DexScanner {
             val low = votes.keys.min()
             val high = votes.keys.max()
             val caught = votes.filter { it.value[0] * 2 >= it.value[1] }.keys
-            val unread = (low..high).filter { it !in votes }.toSet()
-            // Not caught, or never read in the observed range: both go on the watchlist
-            val missing = (low..high).filter { it !in caught }.toSet()
+            val unread = if (fillGaps) (low..high).filter { it !in votes }.toSet() else emptySet()
+            // Regular dex: not caught, or never read in the observed range, both go on the watchlist.
+            // Mega / Gigantamax: only tiles seen and not caught.
+            val missing = if (fillGaps) (low..high).filter { it !in caught }.toSet()
+                          else votes.keys.filter { it !in caught }.toSet()
             Result(frames, votes.size, caught, missing, unread, low, high)
         }
 
