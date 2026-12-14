@@ -1,0 +1,47 @@
+package com.example.stepraid
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.URL
+import java.text.Normalizer
+
+object Species {
+    private val PREFIX = Regex("^(shadow|mega|primal|alolan|galarian|hisuian|paldean|dynamax|gigantamax)\\s+")
+
+    /** Normalizes a Pokemon name or slug to a comparable key: "Shadow Mr. Mime" and "mr-mime" both give "mrmime". */
+    fun key(raw: String): String {
+        var s = raw.lowercase().replace("♀", "f").replace("♂", "m")
+        s = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        s = s.replace(Regex("\\(.*?\\)"), " ").trim()
+        var mega = false
+        while (true) {
+            val m = PREFIX.find(s) ?: break
+            if (m.groupValues[1] == "mega" || m.groupValues[1] == "primal") mega = true
+            s = s.removeRange(m.range).trim()
+        }
+        if (mega) s = s.replace(Regex("\\s+[xy]$"), "")
+        return s.replace(Regex("[^a-z0-9]"), "")
+    }
+
+    fun title(slug: String) = slug.split("-").joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+
+    /** Dex number to PokeAPI species slug. Downloaded once, then cached. */
+    suspend fun dex(ctx: Context): Map<Int, String> = withContext(Dispatchers.IO) {
+        var cache = Prefs.dexCache(ctx)
+        if (cache == null) {
+            val json = JSONObject(URL("https://pokeapi.co/api/v2/pokemon-species?limit=2000").readText())
+            val results = json.getJSONArray("results")
+            cache = (0 until results.length()).joinToString("\n") {
+                val o = results.getJSONObject(it)
+                val id = o.getString("url").trimEnd('/').substringAfterLast('/')
+                "$id:${o.getString("name")}"
+            }
+            Prefs.setDexCache(ctx, cache)
+        }
+        cache.lines().filter { ':' in it }.associate {
+            it.substringBefore(':').toInt() to it.substringAfter(':')
+        }
+    }
+}
