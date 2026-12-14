@@ -30,7 +30,7 @@
                     android:textStyle="bold" android:textColor="#FFFFFF"/>
                 <TextView
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Distance · Raids · Pokédex"
+                    android:text="Distance · Raids · Pokédex · GPS"
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="#E6FFFFFF"/>
             </LinearLayout>
@@ -40,7 +40,7 @@
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:background="@android:color/transparent"
-            app:tabMode="fixed" app:tabGravity="fill"
+            app:tabMode="scrollable"
             app:tabTextColor="#CCFFFFFF" app:tabSelectedTextColor="#FFFFFF"
             app:tabIndicatorColor="#FFFFFF" app:tabIndicatorHeight="3dp"
             app:tabIndicatorFullWidth="false"
@@ -55,6 +55,9 @@
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:text="Pokédex"/>
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Spoofing"/>
         </com.google.android.material.tabs.TabLayout>
     </LinearLayout>
 
@@ -355,6 +358,8 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
+
+            <include layout="@layout/panel_spoofing"/>
 
             <!-- ===== Status (all tabs) ===== -->
             <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"

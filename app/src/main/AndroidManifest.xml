@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.health.WRITE_DISTANCE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
 
     <queries>
         <package android:name="com.google.android.apps.healthdata"/>
@@ -15,11 +19,15 @@
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/gps_backup_rules"
+        android:dataExtractionRules="@xml/gps_data_extraction_rules"
         android:label="Poke Pal"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.PokePal">
 
+        <service android:name=".GpsService" android:exported="false"
+            android:foregroundServiceType="location"/>
         <service
             android:name=".ScreenRecordService"
             android:exported="false"

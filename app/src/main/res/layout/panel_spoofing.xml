@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/tabSpoofing"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:visibility="gone">
+    <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/gpsMode"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:singleSelection="true" app:selectionRequired="true" app:checkedButton="@id/gpsModeMap">
+        <Button android:id="@+id/gpsModeMap" style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:minWidth="0dp" android:text="Map"/>
+        <Button android:id="@+id/gpsModeWaypoint" style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:minWidth="0dp" android:text="Waypoint"/>
+        <Button android:id="@+id/gpsModeWalk" style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:minWidth="0dp" android:text="Walk"/>
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+    <TextView android:id="@+id/gpsStatus" style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <Button android:id="@+id/gpsStop" style="@style/PokePal.Button.Outlined"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Stop GPS / save recording"/>
+    <LinearLayout android:id="@+id/gpsWaypointControls"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+    <TextView style="@style/PokePal.SectionTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Use a saved waypoint"/>
+    <Spinner android:id="@+id/gpsWaypoints"
+        android:layout_width="match_parent" android:layout_height="48dp"/>
+    <EditText android:id="@+id/gpsStay"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:hint="Minutes at waypoint (0-1440)" android:inputType="number" android:text="5"/>
+    <Button android:id="@+id/gpsTravel" style="@style/PokePal.Button"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Travel, stay, then return"/>
+    <TextView style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Starts at your fresh real location, travels in a straight line at 4.7 km/h, stays, then returns. Locations remain marked as mock; other apps may reject them."/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/gpsWaypointAddControls"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+    <TextView style="@style/PokePal.SectionTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Add a waypoint"/>
+    <LinearLayout android:id="@+id/gpsMapControls"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+    <Button android:id="@+id/gpsSaveMap" style="@style/PokePal.Button"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Save waypoint"/>
+    <TextView style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Long-press the map to select a point and open its save popup. You can also tap Save waypoint above to reopen it. The saved waypoint is selected above, ready to use. Visible map tiles are requested from OpenStreetMap. Locations and walks stay in private app storage, excluded from backup."/>
+    <org.osmdroid.views.MapView android:id="@+id/gpsMap"
+        android:layout_width="match_parent" android:layout_height="360dp"
+        android:contentDescription="OpenStreetMap waypoint selector"/>
+    <TextView android:id="@+id/gpsPicked" style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="No map point selected"/>
+    <Button android:id="@+id/gpsCenter" style="@style/PokePal.Button.Tonal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Center map on real device location"/>
+    </LinearLayout>
+    <EditText android:id="@+id/gpsWaypointName"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:hint="Waypoint name" android:inputType="textCapWords" android:maxLength="80"
+        android:visibility="gone"/>
+    <Button android:id="@+id/gpsSaveCurrent" style="@style/PokePal.Button"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Save real current location as waypoint" android:visibility="gone"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/gpsWalkControls"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:visibility="gone">
+    <TextView style="@style/PokePal.SectionTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Use a saved walk"/>
+    <Spinner android:id="@+id/gpsWalks"
+        android:layout_width="match_parent" android:layout_height="48dp"/>
+    <Button android:id="@+id/gpsReplay" style="@style/PokePal.Button.Tonal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Travel to start, replay walk, then return"/>
+    <TextView style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Starts from your fresh real location. Replay uses simulated locations marked as mock; other apps may reject them."/>
+    <TextView style="@style/PokePal.SectionTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Add a walk"/>
+    <TextView style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Name your walk, start recording, then walk with this phone. Tap Stop GPS / save recording when finished."/>
+    <EditText android:id="@+id/gpsWalkName"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:hint="Walk name" android:inputType="textCapWords" android:maxLength="80"/>
+    <Button android:id="@+id/gpsRecord" style="@style/PokePal.Button"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Record real walk"/>
+    </LinearLayout>
+    <TextView style="@style/PokePal.SectionTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Setup and limitations"/>
+    <TextView style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Test only. GPS simulation affects other apps and remains marked as mock; root does not hide this. Select Poke Pal as your mock location app in Developer options. Pokémon GO acceptance is not guaranteed. Trips use straight lines, not walking directions."/>
+    <Button android:id="@+id/gpsSettings" style="@style/PokePal.Button.Tonal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Open Developer options"/>
+    <TextView style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Recording and simulation cannot run together. Start with GPS enabled and a fresh real location. Recording saves fixes as they arrive, including timing gaps. Replay preserves timestamps and stops. A force-stop may leave a partial walk. Stop ends simulation immediately; natural completion returns to the real starting point. GPS sessions do not add Health Connect distance."/>
+</LinearLayout>

@@ -48,7 +48,7 @@ class MainActivity : AppCompatActivity() {
     private var swiping = false
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (!::tabLayout.isInitialized) return super.dispatchTouchEvent(ev)
+        if (!::tabLayout.isInitialized || tabLayout.selectedTabPosition == 3) return super.dispatchTouchEvent(ev)
         val density = resources.displayMetrics.density
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; swiping = false }
@@ -215,12 +215,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        org.osmdroid.config.Configuration.getInstance().apply {
+            userAgentValue = "PokePal/1.0 (https://github.com/Nick3lm3r/PokePal)"
+            osmdroidBasePath = java.io.File(filesDir, "maps")
+            osmdroidTileCache = java.io.File(cacheDir, "map-tiles")
+            expirationExtendedDuration = java.util.concurrent.TimeUnit.DAYS.toMillis(7)
+        }
         setContentView(R.layout.activity_main)
 
         kmInput = findViewById(R.id.kmInput)
         status = findViewById(R.id.status)
 
-        val tabPages = listOf<View>(findViewById(R.id.tabDistance), findViewById(R.id.tabRaids), findViewById(R.id.tabDex))
+        val tabPages = listOf<View>(
+            findViewById(R.id.tabDistance), findViewById(R.id.tabRaids),
+            findViewById(R.id.tabDex), findViewById(R.id.tabSpoofing)
+        )
         var shownTab = -1
         fun showTab(i: Int) {
             tabPages.forEachIndexed { j, v -> v.visibility = if (i == j) View.VISIBLE else View.GONE }
@@ -245,6 +254,7 @@ class MainActivity : AppCompatActivity() {
         val startTab = Prefs.tab(this).coerceIn(0, tabPages.size - 1)
         tabs.getTabAt(startTab)?.select()
         showTab(startTab)
+        SpoofingPanel(this).setup()
 
         kmInput.setText(Prefs.dailyKm(this).toString())
 

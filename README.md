@@ -12,7 +12,7 @@ Step logging modes (pick in the app, then "Save and schedule"):
 - One-time: add N steps over a chosen number of minutes. Paces above 150 steps/min are stretched to a longer duration.
 All amounts are entered in km. Every mode writes generated distance and derived steps to Health Connect
 as automatically recorded by a simulated watch. These are not real measurements and other apps may use them.
-The app has three tabs: Distance, Raids and Pokédex. Save, permissions and status are shared below them.
+This branch has four tabs: Distance, Raids, Pokédex and Spoofing. Save, permissions and status are shared below them.
 After updating, tap "Grant permissions" again: distance is a new permission.
 Raids (live and upcoming) are checked once a day at the time you pick in the app (default 09:00); the notification arrives then. Live alerts fire once per Pokemon and tier per day; upcoming alerts fire once per event.
 Turn off battery optimization for the app so Android doesn't delay the workers.
@@ -28,6 +28,21 @@ Turn off battery optimization for the app so Android doesn't delay the workers.
 ## Editing starred lists
 
 Each list editor shows all available entries when the search is empty; check or uncheck entries to change the list. The Forms alert category only alerts for the specific forms checked on the Forms list. Other enabled categories, including All, can still alert for a Pokémon on another list.
+
+## GPS waypoint testing (`pokepal-rooted-gps` branch)
+
+- Choose **Map**, **Waypoint**, or **Walk** at the top of the **Spoofing** tab. Map shows map selection and waypoint travel; Waypoint saves the phone's real current location and offers saved waypoint travel; Walk shows recording and replay. Status and Stop remain available in every mode.
+- Each mode puts using saved waypoints or walks first, followed by adding new ones. Setup instructions are below the mode's controls.
+- Map mode uses an OpenStreetMap selector: long-press a point to open its name-and-save dialog. A visible **Save waypoint** button above the map also opens the dialog for the selected point. Save confirms success, selects the new waypoint, and returns to the saved-waypoint controls; errors are shown without closing the dialog. Visible map tiles are requested from OpenStreetMap; an internet connection is needed for uncached areas. Attribution is shown on the map.
+- Save a named waypoint either from a fresh real device location or from the selected map point. Use the waypoint dropdown, enter 0–1440 minutes to stay, then tap **Travel, stay, then return**.
+- Phone waypoint saving shows a busy button while acquiring GPS and saving, confirms success, and selects the new waypoint. Blank names are flagged at the name field. When a recording ends, the saved walk is selected and its saved/partial status is shown; walks still need at least two fixes to replay.
+- Every trip obtains a fresh non-mock device location before simulation starts. No hardcoded start or previous simulated position is used. GPS must be enabled and precise location permission granted; stale, mock and low-accuracy fixes are rejected. The emulator's actual starting location must be supplied through its Extended controls > Location.
+- Travel is direct, at 4.7 km/h, not road/pedestrian routing. The device stays at the waypoint and then returns to its real starting location. A trip must fit within 24 hours.
+- **Record real walk** saves timestamped real location fixes in private storage. Stop ends the recording. Select a saved walk to approach its original start at walking speed, replay its original timing (including stops), and return directly to the real starting location. Gaps between GPS fixes are interpolated; they do not supply a detailed path. Very short or interrupted recordings may not be replayable; incomplete walks are retained rather than silently discarded.
+- Recording and simulation are mutually exclusive. Sessions use a foreground notification with a Stop action and a wake lock (24-hour maximum). Stop cancels travel immediately, without completing the return. GPS simulation removes its test providers on stop/completion so real positioning can resume; allow time for a real fix.
+- Select Poke Pal under Developer options > Select mock location app. The root-capable Google APIs emulator can also be configured with `adb -s emulator-5580 shell appops set com.example.stepraid android:mock_location allow`. Root is not used to conceal the mock flag. These are standard Android test-provider locations, not genuine sensor readings. Other apps may reject them; this is **not** a verified Pokémon GO integration or an integrity-check bypass.
+- No automatic restart/replay occurs after process death or reboot. Check that simulation has stopped if the app is force-stopped. If location restoration fails, deselect Poke Pal as the mock location app. GPS routes do not write Health Connect data; the existing distance schedule is separate.
+- Waypoints and walks are stored locally in the app's GPS database and excluded from cloud backup/device transfer. Clearing the app's storage or uninstalling it removes them. Do not use this test simulation while relying on navigation or emergency-location apps.
 
 ## Building the watchlist from your Pokédex
 1. In the app tap "Scan Pokédex" and allow screen recording. Pokémon GO opens and recording starts.
