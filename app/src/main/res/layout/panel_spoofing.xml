@@ -12,10 +12,13 @@
             android:minWidth="0dp" android:text="Map"/>
         <Button android:id="@+id/gpsModeWaypoint" style="?attr/materialButtonOutlinedStyle"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:minWidth="0dp" android:text="Waypoint"/>
+            android:minWidth="0dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:text="Waypoint"/>
         <Button android:id="@+id/gpsModeWalk" style="?attr/materialButtonOutlinedStyle"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:minWidth="0dp" android:text="Walk"/>
+        <Button android:id="@+id/gpsModeFly" style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:minWidth="0dp" android:text="Fly"/>
     </com.google.android.material.button.MaterialButtonToggleGroup>
     <TextView android:id="@+id/gpsBackend" style="@style/PokePal.Caption"
         android:layout_width="match_parent" android:layout_height="wrap_content"/>
@@ -32,16 +35,6 @@
         android:text="Use a saved waypoint"/>
     <Spinner android:id="@+id/gpsWaypoints"
         android:layout_width="match_parent" android:layout_height="48dp"/>
-    <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/gpsMovement"
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        app:singleSelection="true" app:selectionRequired="true" app:checkedButton="@id/gpsMoveWalk">
-        <Button android:id="@+id/gpsMoveWalk" style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="Walking"/>
-        <Button android:id="@+id/gpsMoveFly" style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="Fly until Stop"/>
-    </com.google.android.material.button.MaterialButtonToggleGroup>
     <EditText android:id="@+id/gpsStay"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:hint="Minutes at waypoint (0-1440)" android:inputType="number" android:text="5"/>

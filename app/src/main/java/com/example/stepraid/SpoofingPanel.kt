@@ -50,18 +50,14 @@ class SpoofingPanel(private val activity: AppCompatActivity) : DefaultLifecycleO
     fun setup() {
         refreshBackend()
         val mode = activity.findViewById<MaterialButtonToggleGroup>(R.id.gpsMode)
+        mode.check(if (Prefs.flyToWaypoint(activity)) R.id.gpsModeFly else R.id.gpsModeMap)
         mode.addOnButtonCheckedListener { _, id, checked ->
-            if (checked) showMode(id)
-        }
-        showMode(mode.checkedButtonId)
-        val movement = activity.findViewById<MaterialButtonToggleGroup>(R.id.gpsMovement)
-        movement.check(if (Prefs.flyToWaypoint(activity)) R.id.gpsMoveFly else R.id.gpsMoveWalk)
-        movement.addOnButtonCheckedListener { _, id, checked ->
             if (checked) {
-                Prefs.setFlyToWaypoint(activity, id == R.id.gpsMoveFly)
+                showMode(id)
                 refreshMovement()
             }
         }
+        showMode(mode.checkedButtonId)
         map.setTileSource(XYTileSource(
             "PokePalOSM", 0, 19, 256, ".png",
             arrayOf("https://tile.openstreetmap.org/"), "\u00a9 OpenStreetMap contributors"
@@ -248,10 +244,12 @@ class SpoofingPanel(private val activity: AppCompatActivity) : DefaultLifecycleO
         val mapMode = id == R.id.gpsModeMap
         val waypointMode = id == R.id.gpsModeWaypoint
         val walkMode = id == R.id.gpsModeWalk
+        val flyMode = id == R.id.gpsModeFly
+        Prefs.setFlyToWaypoint(activity, flyMode)
         for ((viewId, visible) in listOf(
-            R.id.gpsMapControls to mapMode,
-            R.id.gpsWaypointControls to (mapMode || waypointMode),
-            R.id.gpsWaypointAddControls to (mapMode || waypointMode),
+            R.id.gpsMapControls to (mapMode || flyMode),
+            R.id.gpsWaypointControls to (mapMode || waypointMode || flyMode),
+            R.id.gpsWaypointAddControls to (mapMode || waypointMode || flyMode),
             R.id.gpsSaveCurrent to waypointMode,
             R.id.gpsWaypointName to waypointMode,
             R.id.gpsWalkControls to walkMode

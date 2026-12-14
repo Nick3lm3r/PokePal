@@ -35,7 +35,7 @@
             android:text="Setup instructions"/>
         <TextView style="@style/PokePal.Caption"
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="Standard / non-rooted GPS:\n1. Enable Spoofing and leave Rooted off.\n2. Tap Grant GPS permission and allow precise location. Enable device location.\n3. In Developer options, select Poke Pal as the mock location app.\n4. Open Spoofing, choose a saved waypoint, then select Walk or Fly. Locations retain the mock flag."/>
+            android:text="Standard / non-rooted GPS:\n1. Enable Spoofing and leave Rooted off.\n2. Tap Grant GPS permission and allow precise location. Enable device location.\n3. In Developer options, select Poke Pal as the mock location app.\n4. Open Spoofing. Use Map or Waypoint for walking travel, Walk for recorded walks, or Fly for instant travel until Stop. Locations retain the mock flag."/>
         <TextView style="@style/PokePal.Caption"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="Rooted GPS (Android 16 / API 36 only):\n1. Use a compatible root setup with Magisk, Zygisk and Vector.\n2. Install both Poke Pal and the separate Poke Pal GPS root hook APK.\n3. In Vector, enable the hook for System Framework (android) only, then reboot.\n4. Grant precise GPS permission and select Poke Pal as the mock location app in Developer options.\n5. Enable Spoofing and Rooted here. Start a trip and check for: Root hook verified: isMock=false.\nMissing or incompatible hook support stops the trip instead of falling back to mock GPS."/>
