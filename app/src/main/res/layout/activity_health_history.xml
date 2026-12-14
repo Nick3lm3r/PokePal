@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="16dp">
+    <Button android:id="@+id/historyBack" style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Back to PokePal"/>
+    <TextView style="@style/PokePal.SectionTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Steps and distance history"/>
+    <TextView style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="All Health Connect sources, newest first. Google Fit appears only if it shares records with Health Connect. These are raw, possibly overlapping records, not deduplicated totals. Tap a record for debugging details."/>
+    <TextView android:id="@+id/historyAccess" style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <Button android:id="@+id/historyPermission" style="@style/PokePal.Button.Outlined"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Allow history access"/>
+    <Button android:id="@+id/historyRefresh" style="@style/PokePal.Button.Tonal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Refresh history"/>
+    <TextView android:id="@+id/historyStatus" style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"/>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/historyRecords"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"/>
+    <Button android:id="@+id/historyMore" style="@style/PokePal.Button.Tonal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:visibility="gone" android:text="Load more"/>
+</LinearLayout>

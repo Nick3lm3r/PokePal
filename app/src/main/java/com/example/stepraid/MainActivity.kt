@@ -24,6 +24,8 @@ import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.view.ViewGroup
@@ -76,6 +78,16 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchTouchEvent(ev)
     }
     private lateinit var status: TextView
+    private val tabMessages = mutableMapOf<Int, String>()
+    private var statusJob: Job? = null
+    private var windowStart = 8 * 60
+    private var windowEnd = 22 * 60
+    private var distanceWriting = false
+
+    private fun report(tab: Int, message: String) {
+        tabMessages[tab] = message
+        refreshStatus()
+    }
 
     private val hcPermissions = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
@@ -95,7 +107,7 @@ class MainActivity : AppCompatActivity() {
     ) { res ->
         val data = res.data
         if (res.resultCode != RESULT_OK || data == null) {
-            status.text = "Screen recording was not allowed."
+            report(2, "Screen recording was not allowed.")
             return@registerForActivityResult
         }
         ContextCompat.startForegroundService(
@@ -106,7 +118,7 @@ class MainActivity : AppCompatActivity() {
         )
         val go = packageManager.getLaunchIntentForPackage(POGO)
         if (go != null) startActivity(go)
-        else status.text = "Recording. Pokémon GO was not found; open it yourself and scroll the Pokédex."
+        else report(2, "Recording. Pokémon GO was not found; open it yourself and scroll the Pokédex.")
         updateScanButton()
     }
 
@@ -132,7 +144,7 @@ class MainActivity : AppCompatActivity() {
         val file = ScreenRecordService.instance?.finish() ?: ScreenRecordService.takeStopped()
         updateScanButton()
         if (file == null) {
-            status.text = "Nothing was recorded. Try again and scroll the Pokédex before stopping."
+            report(2, "Nothing was recorded. Try again and scroll the Pokédex before stopping.")
             return
         }
         scanDex(Uri.fromFile(file))
@@ -209,6 +221,10 @@ class MainActivity : AppCompatActivity() {
         // Permissions can be granted or revoked in system settings while we are away
         checkPermissions()
         findViewById<TextView>(R.id.watchTrialStatus).text = Prefs.watchTrialStatus(this)
+        for (id in listOf(R.id.onceFeedback, R.id.todayFeedback, R.id.autoFeedback)) {
+            findViewById<TextView>(id).apply { visibility = if (text.isEmpty()) View.GONE else View.VISIBLE }
+        }
+        refreshStatus()
         // Recording stopped from the system "stop sharing" control while we were in the background
         ScreenRecordService.takeStopped()?.let { scanDex(Uri.fromFile(it)) }
     }
@@ -219,6 +235,8 @@ class MainActivity : AppCompatActivity() {
 
         kmInput = findViewById(R.id.kmInput)
         status = findViewById(R.id.status)
+        windowStart = savedInstanceState?.getInt("distanceWindowStart") ?: Prefs.windowStart(this)
+        windowEnd = savedInstanceState?.getInt("distanceWindowEnd") ?: Prefs.windowEnd(this)
 
         val tabPages = listOf<View>(findViewById(R.id.tabDistance), findViewById(R.id.tabRaids), findViewById(R.id.tabDex))
         var shownTab = -1
@@ -234,6 +252,8 @@ class MainActivity : AppCompatActivity() {
             shownTab = i
             findViewById<View>(R.id.tabScroll).scrollTo(0, 0)
             if (i == 1 && ::raidsPanel.isInitialized) raidsPanel.refresh()
+            refreshStatus()
+            if (::dailySwitch.isInitialized) updateActionBar()
         }
         val tabs = findViewById<TabLayout>(R.id.tabs)
         tabLayout = tabs
@@ -248,7 +268,7 @@ class MainActivity : AppCompatActivity() {
 
         kmInput.setText(Prefs.dailyKm(this).toString())
 
-        // Daily and Spread runs: at most one on. Flipping a switch saves and schedules immediately.
+        // Daily and Spread are mutually exclusive; changes remain pending until Save.
         dailySwitch = findViewById(R.id.dailySwitch)
         spreadSwitch = findViewById(R.id.spreadSwitch)
         dailySwitch.isChecked = Prefs.mode(this) == "daily"
@@ -266,27 +286,37 @@ class MainActivity : AppCompatActivity() {
         val winEndBtn = findViewById<Button>(R.id.winEndBtn)
         fun fmt(m: Int) = "%02d:%02d".format(m / 60, m % 60)
         fun updateWindowLabels() {
-            winStartBtn.text = "From ${fmt(Prefs.windowStart(this))}"
-            winEndBtn.text = "Until ${fmt(Prefs.windowEnd(this))}"
+            winStartBtn.text = "From ${fmt(windowStart)}"
+            winEndBtn.text = "Until ${fmt(windowEnd)}"
         }
         updateWindowLabels()
         fun pick(current: Int, onPicked: (Int) -> Unit) =
-            TimePickerDialog(this, { _, h, min -> onPicked(h * 60 + min); updateWindowLabels() },
+            TimePickerDialog(this, { _, h, min -> onPicked(h * 60 + min); updateWindowLabels(); updateActionBar() },
                 current / 60, current % 60, android.text.format.DateFormat.is24HourFormat(this)).show()
-        winStartBtn.setOnClickListener { pick(Prefs.windowStart(this)) { Prefs.setWindowStart(this, it) } }
-        winEndBtn.setOnClickListener { pick(Prefs.windowEnd(this)) { Prefs.setWindowEnd(this, it) } }
+        winStartBtn.setOnClickListener { pick(windowStart) { windowStart = it } }
+        winEndBtn.setOnClickListener { pick(windowEnd) { windowEnd = it } }
 
         findViewById<Button>(R.id.onceBtn).setOnClickListener {
             val km = findViewById<EditText>(R.id.onceKm).text.toString().toDoubleOrNull()
-            val mins = findViewById<EditText>(R.id.onceMinutes).text.toString().toLongOrNull()
-            if (km == null || km <= 0) { status.text = "Enter how many km to add."; return@setOnClickListener }
-            save()
-            val n = Prefs.kmToSteps(this, km).coerceIn(1, 100000)
-            lifecycleScope.launch {
-                val err = try { StepWriter.writeOnce(this@MainActivity, n, mins) } catch (e: Exception) { e.message ?: e.javaClass.simpleName }
-                status.text = err?.let { "One-time write failed: $it" } ?: "Added $km km."
-                refreshStatus(keep = true)
+            val minuteInput = findViewById<EditText>(R.id.onceMinutes)
+            val mins = minuteInput.text.toString().toLongOrNull()
+            if (km == null || !km.isFinite() || km <= 0) {
+                distanceFeedback(R.id.onceFeedback, "Enter a positive distance in km.")
+                return@setOnClickListener
             }
+            if (minuteInput.text.isNotBlank() && (mins == null || mins <= 0)) {
+                minuteInput.error = "Enter a positive number of minutes, or leave blank for automatic"
+                distanceFeedback(R.id.onceFeedback, "Enter valid minutes, or leave blank for automatic.")
+                return@setOnClickListener
+            }
+            val n = Prefs.kmToSteps(this, km).coerceIn(1, 100000)
+            val actualKm = n * Prefs.strideM(this).toDouble() / 1000
+            writeDistance(R.id.onceBtn, R.id.onceFeedback, "Distance added successfully: %.3f km (%d steps).".format(actualKm, n)) {
+                StepWriter.writeOnce(this, n, mins)
+            }
+        }
+        findViewById<Button>(R.id.historyBtn).setOnClickListener {
+            startActivity(Intent(this, HealthHistoryActivity::class.java))
         }
 
         findViewById<Button>(R.id.scanBtn).setOnClickListener {
@@ -340,21 +370,23 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.saveBtn).setOnClickListener {
-            save(); Scheduler.schedule(this); refreshStatus()
-            currentFocus?.let {
-                it.clearFocus()
-                getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0)
+            if (save()) {
+                currentFocus?.let {
+                    it.clearFocus()
+                    getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0)
+                }
             }
-            Snackbar.make(findViewById(android.R.id.content), "Settings saved", Snackbar.LENGTH_SHORT).show()
         }
         findViewById<Button>(R.id.permBtn).setOnClickListener { requestPermissions() }
 
         findViewById<Button>(R.id.stepsNowBtn).setOnClickListener {
-            save()
-            lifecycleScope.launch {
-                val err = try { StepWriter.writeToday(this@MainActivity) } catch (e: Exception) { e.message ?: e.javaClass.simpleName }
-                status.text = err?.let { "Distance write failed: $it" } ?: "Today's distance written."
-                refreshStatus(keep = true)
+            if (hasUnsavedChanges()) {
+                distanceFeedback(R.id.todayFeedback, "Save your distance settings before writing today's distance.")
+                return@setOnClickListener
+            }
+            val actualKm = Prefs.steps(this) * Prefs.strideM(this).toDouble() / 1000
+            writeDistance(R.id.stepsNowBtn, R.id.todayFeedback, "Distance added successfully: %.3f km. Today's entry was updated.".format(actualKm)) {
+                StepWriter.writeToday(this)
             }
         }
 
@@ -375,7 +407,7 @@ class MainActivity : AppCompatActivity() {
         scanning = true
         lifecycleScope.launch {
             try {
-                status.text = "Loading Pokédex list..."
+                report(2, "Loading Pokédex list...")
                 val type = Prefs.dexType(this@MainActivity)
                 val dex = Species.dex(this@MainActivity)
                 // Mega and Gigantamax: only numbers of Pokémon that have that form count
@@ -385,11 +417,11 @@ class MainActivity : AppCompatActivity() {
                 } else null
                 // Progress arrives on the scanning thread; views may only be touched on the main thread
                 val r = DexScanner.scan(this@MainActivity, uri, type.fillGaps, valid) { msg ->
-                    runOnUiThread { status.text = "${type.label} dex: $msg" }
+                    runOnUiThread { report(2, "${type.label} dex: $msg") }
                 }
                 if (r.read == 0) {
-                    status.text = "No Pokédex numbers found in that video (${r.frames} frames). " +
-                        "Record the ${type.label} Pokédex grid while scrolling slowly."
+                    report(2, "No Pokédex numbers found in that video (${r.frames} frames). " +
+                        "Record the ${type.label} Pokédex grid while scrolling slowly.")
                     return@launch
                 }
                 val keys = r.missing.mapNotNull { dex[it] }.map { Species.key(it) }.toSet()
@@ -404,9 +436,12 @@ class MainActivity : AppCompatActivity() {
                 Prefs.setScanSummary(this@MainActivity, type, summary)
                 Prefs.setScanFailed(this@MainActivity, false)
                 updateDexLabels()
+                tabMessages.remove(2)
                 refreshStatus()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                status.text = "Scan failed: ${e.message}"
+                report(2, "Scan failed: ${e.message}")
                 Prefs.setScanFailed(this@MainActivity, true)
                 updateScanButton()
             } finally {
@@ -430,15 +465,8 @@ class MainActivity : AppCompatActivity() {
         if (turnedOn == "daily") spreadSwitch.isChecked = false
         if (turnedOn == "spread") dailySwitch.isChecked = false
         switching = false
-        save()
-        Scheduler.schedule(this)
         updateRunOptions()
-        status.text = when (currentMode()) {
-            "daily" -> "Daily run on. It writes around 22:00 every day."
-            "spread" -> "Spread run on. It writes every ${Prefs.intervalMin(this)} min inside the window."
-            else -> "Automatic runs off. One-time entries still work."
-        }
-        refreshStatus(keep = true)
+        updateActionBar()
     }
 
     private fun updateRunOptions() {
@@ -448,38 +476,84 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.stepsNowBtn).visibility = if (mode == "daily") View.VISIBLE else View.GONE
     }
 
-    private fun save() {
-        kmInput.text.toString().toFloatOrNull()?.let { Prefs.setDailyKm(this, it) }
-        Prefs.setMode(this, currentMode())
-        findViewById<EditText>(R.id.intervalInput).text.toString().toIntOrNull()
-            ?.let { Prefs.setIntervalMin(this, it) }
-        findViewById<EditText>(R.id.strideInput).text.toString().toFloatOrNull()
-            ?.let { Prefs.setStrideM(this, it) }
-        // Show the saved values, which may have been clamped to their allowed range
-        fun reload(id: Int, saved: Number) {
-            val f = findViewById<EditText>(id)
-            if (f.text.toString().toDoubleOrNull() != saved.toDouble()) f.setText(saved.toString())
+    private fun save(): Boolean {
+        return try {
+            val settings = DistanceSettings(
+                currentMode(),
+                kmInput.text.toString().toFloatOrNull() ?: error("Enter a valid daily distance"),
+                findViewById<EditText>(R.id.intervalInput).text.toString().toIntOrNull() ?: error("Enter valid minutes between writes"),
+                findViewById<EditText>(R.id.strideInput).text.toString().toFloatOrNull() ?: error("Enter a valid stride"),
+                windowStart, windowEnd
+            )
+            Prefs.saveDistanceSettings(this, settings)
+            Scheduler.schedule(this)
+            updateActionBar()
+            distanceFeedback(R.id.autoFeedback, "Saved successfully. Automatic reporting: ${settings.mode}.", notify = true)
+            true
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "Distance settings could not be saved", e)
+            distanceFeedback(R.id.autoFeedback, "Settings not saved: ${e.message ?: e.javaClass.simpleName}")
+            false
         }
-        reload(R.id.kmInput, Prefs.dailyKm(this))
-        reload(R.id.intervalInput, Prefs.intervalMin(this))
-        reload(R.id.strideInput, Prefs.strideM(this))
-        updateActionBar()
+    }
+
+    private fun distanceFeedback(id: Int, message: String, notify: Boolean = false) {
+        findViewById<TextView>(id).apply { text = message; visibility = View.VISIBLE }
+        report(0, message)
+        if (notify && tabLayout.selectedTabPosition == 0) {
+            Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG).show()
+        }
+    }
+
+    private fun writeDistance(buttonId: Int, feedbackId: Int, success: String, write: suspend () -> String?) {
+        if (distanceWriting) return
+        distanceWriting = true
+        val button = findViewById<Button>(buttonId)
+        val label = button.text
+        button.text = "Adding distance..."
+        for (id in listOf(R.id.onceBtn, R.id.stepsNowBtn)) findViewById<Button>(id).isEnabled = false
+        distanceFeedback(feedbackId, "Adding distance to Health Connect...")
+        lifecycleScope.launch {
+            try {
+                val error = write()
+                check(error == null) { error.orEmpty() }
+                distanceFeedback(feedbackId, success, notify = true)
+                findViewById<TextView>(R.id.watchTrialStatus).text = Prefs.watchTrialStatus(this@MainActivity)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("MainActivity", "Distance write failed", e)
+                distanceFeedback(feedbackId, "Distance write failed: ${e.message ?: e.javaClass.simpleName}", notify = true)
+            } finally {
+                distanceWriting = false
+                button.text = label
+                for (id in listOf(R.id.onceBtn, R.id.stepsNowBtn)) findViewById<Button>(id).isEnabled = true
+            }
+        }
     }
 
     private var permsMissing = false
 
-    /** True when a typed value parses and differs from the saved one. Unparseable text is ignored by save(), so it is not a change. */
     private fun hasUnsavedChanges(): Boolean {
-        fun differs(id: Int, saved: Number) =
-            findViewById<EditText>(id).text.toString().toDoubleOrNull()?.let { it != saved.toDouble() } ?: false
-        return differs(R.id.kmInput, Prefs.dailyKm(this)) ||
-            differs(R.id.intervalInput, Prefs.intervalMin(this)) ||
-            differs(R.id.strideInput, Prefs.strideM(this))
+        return kmInput.text.toString().toFloatOrNull() != Prefs.dailyKm(this) ||
+            findViewById<EditText>(R.id.intervalInput).text.toString().toIntOrNull() != Prefs.intervalMin(this) ||
+            findViewById<EditText>(R.id.strideInput).text.toString().toFloatOrNull() != Prefs.strideM(this) ||
+            currentMode() != Prefs.mode(this) || windowStart != Prefs.windowStart(this) || windowEnd != Prefs.windowEnd(this)
     }
 
     /** The bottom bar holds Save (unsaved changes) and Grant permissions (something missing); it hides when neither applies. */
     private fun updateActionBar() {
-        val dirty = hasUnsavedChanges()
+        val changed = hasUnsavedChanges()
+        val dirty = tabLayout.selectedTabPosition == 0 && changed
+        val feedback = findViewById<TextView>(R.id.autoFeedback)
+        val pendingMessage = "Unsaved changes. Tap Save changes to apply automatic reporting settings."
+        if (changed) {
+            feedback.text = pendingMessage
+            feedback.visibility = View.VISIBLE
+        } else if (feedback.text.toString() == pendingMessage) {
+            feedback.text = ""
+            feedback.visibility = View.GONE
+        }
         val save = findViewById<Button>(R.id.saveBtn)
         val perm = findViewById<Button>(R.id.permBtn)
         save.visibility = if (dirty) View.VISIBLE else View.GONE
@@ -523,29 +597,49 @@ class MainActivity : AppCompatActivity() {
                 else refreshStatus()
             }
         } else {
-            status.text = "Health Connect is missing. Install or update it from Google Play."
+            report(0, "Health Connect is missing. Install or update it from Google Play.")
+            Toast.makeText(this, "Health Connect is missing. Install or update it from Google Play.", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun refreshStatus(keep: Boolean = false) {
-        lifecycleScope.launch {
-            val hc = when (HealthConnectClient.getSdkStatus(this@MainActivity)) {
-                HealthConnectClient.SDK_AVAILABLE -> {
-                    val g = HealthConnectClient.getOrCreate(this@MainActivity)
-                        .permissionController.getGrantedPermissions()
-                    if (g.containsAll(StepWriter.PERMISSIONS)) "granted" else "not granted"
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("distanceWindowStart", windowStart)
+        outState.putInt("distanceWindowEnd", windowEnd)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun refreshStatus() {
+        if (!::tabLayout.isInitialized) return
+        statusJob?.cancel()
+        val tab = tabLayout.selectedTabPosition.coerceAtLeast(0)
+        statusJob = lifecycleScope.launch {
+            val detail = when (tab) {
+                0 -> {
+                    val hc = try {
+                        when (HealthConnectClient.getSdkStatus(this@MainActivity)) {
+                            HealthConnectClient.SDK_AVAILABLE -> {
+                                val granted = HealthConnectClient.getOrCreate(this@MainActivity)
+                                    .permissionController.getGrantedPermissions()
+                                if (granted.containsAll(StepWriter.PERMISSIONS)) "granted" else "not granted"
+                            }
+                            else -> "Health Connect unavailable"
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.e("MainActivity", "Health Connect access check failed", e)
+                        "Could not check access: ${e.message ?: e.javaClass.simpleName}"
+                    }
+                    "Health Connect write access: $hc\n" +
+                        "Saved automatic run: ${Prefs.mode(this@MainActivity)}\n" +
+                        "Last distance write: ${Prefs.lastStepWrite(this@MainActivity)}"
                 }
-                else -> "Health Connect unavailable"
+                1 -> "Last raid check: ${Prefs.lastRaidCheck(this@MainActivity)}"
+                else -> Dex.entries.joinToString("\n") { "${it.label} dex: ${Prefs.scanSummary(this@MainActivity, it)}" }
             }
-            if (!keep) status.text = ""
-            status.append(
-                (if (status.text.isEmpty()) "" else "\n\n") +
-                    "Health Connect access: $hc\n" +
-                    "Automatic run: ${when (Prefs.mode(this@MainActivity)) { "daily" -> "daily"; "spread" -> "spread"; else -> "off" }}\n" +
-                    "Last distance write: ${Prefs.lastStepWrite(this@MainActivity)}\n" +
-                    Dex.entries.joinToString("") { "${it.label} dex: ${Prefs.scanSummary(this@MainActivity, it)}\n" } +
-                    "Last raid check: ${Prefs.lastRaidCheck(this@MainActivity)}"
-            )
+            if (tabLayout.selectedTabPosition.coerceAtLeast(0) == tab) {
+                status.text = listOfNotNull(tabMessages[tab], detail).joinToString("\n\n")
+            }
         }
     }
 }

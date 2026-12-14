@@ -15,7 +15,7 @@ class WatchWriterTest {
             "simulation-1-2", Instant.parse("2026-01-01T10:00:00Z"),
             Instant.parse("2026-01-01T10:30:00Z"), 100, 75.0
         )
-        val records = WatchWriter.records(WatchWriter.WatchInfo("Poke Pal", "SIMULATED watch"), reading)
+        val records = WatchWriter.records(WatchWriter.WatchInfo("PokePal", "SIMULATED watch"), reading)
         val steps = records.filterIsInstance<StepsRecord>().single()
         val distance = records.filterIsInstance<DistanceRecord>().single()
 
@@ -36,7 +36,7 @@ class WatchWriterTest {
             "stepraid-2026-01-01", Instant.parse("2026-01-01T00:00:00Z"),
             Instant.parse("2026-01-01T10:00:00Z"), 100, 75.0, 123
         )
-        val records = WatchWriter.records(WatchWriter.WatchInfo("Poke Pal", "SIMULATED watch"), reading, "")
+        val records = WatchWriter.records(WatchWriter.WatchInfo("PokePal", "SIMULATED watch"), reading, "")
         assertEquals("stepraid-2026-01-01-steps", records[0].metadata.clientRecordId)
         assertEquals("stepraid-2026-01-01-dist", records[1].metadata.clientRecordId)
         records.forEach { assertEquals(123L, it.metadata.clientRecordVersion) }

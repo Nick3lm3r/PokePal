@@ -81,7 +81,7 @@ object WatchWriter {
     suspend fun selfTest(ctx: Context): String {
         val end = Instant.now()
         val r = Reading("selftest-${end.toEpochMilli()}", end.minusSeconds(60), end, 10, 7.0)
-        val ids = write(ctx, WatchInfo("Poke Pal", "self-test"), r)
+        val ids = write(ctx, WatchInfo("PokePal", "self-test"), r)
         val client = HealthConnectClient.getOrCreate(ctx)
         val check = try {
             val s = client.readRecord(StepsRecord::class, ids[0]).record.metadata

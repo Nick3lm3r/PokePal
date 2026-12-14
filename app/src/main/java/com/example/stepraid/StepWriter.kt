@@ -33,7 +33,7 @@ object StepWriter {
         return null
     }
 
-    private val simulatedWatch = WatchWriter.WatchInfo("Poke Pal", "SIMULATED watch")
+    private val simulatedWatch = WatchWriter.WatchInfo("PokePal", "SIMULATED watch")
 
     /** Daily mode: one record from midnight to now. Same id per day, so re-running replaces it. */
     suspend fun writeToday(ctx: Context): String? {

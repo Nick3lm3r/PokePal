@@ -25,7 +25,7 @@
                 android:layout_marginStart="14dp" android:orientation="vertical">
                 <TextView
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Poke Pal"
+                    android:text="PokePal"
                     android:textAppearance="?attr/textAppearanceHeadlineSmall"
                     android:textStyle="bold" android:textColor="#FFFFFF"/>
                 <TextView
@@ -82,7 +82,7 @@
                             android:text="Automatic runs"/>
                         <TextView style="@style/PokePal.Caption"
                             android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="Only one can be on. All distance entries are generated and written to Health Connect as automatically recorded by a SIMULATED watch. Other apps may use them."/>
+                            android:text="Only one can be on. Changes take effect after Save changes. All distance entries are generated and written to Health Connect as automatically recorded by a SIMULATED watch. Other apps may use them."/>
 
                         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/dailySwitch"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -135,6 +135,12 @@
                         <Button android:id="@+id/stepsNowBtn" style="@style/PokePal.Button.Tonal"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:text="Write today's distance now"/>
+                        <TextView android:id="@+id/todayFeedback" style="@style/PokePal.Caption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:visibility="gone" android:accessibilityLiveRegion="polite" android:freezesText="true"/>
+                        <TextView android:id="@+id/autoFeedback" style="@style/PokePal.Caption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:visibility="gone" android:accessibilityLiveRegion="polite" android:freezesText="true"/>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -148,7 +154,7 @@
                             android:text="One-time entry"/>
                         <TextView style="@style/PokePal.Caption"
                             android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="Adds distance ending now. Works with or without a run switched on."/>
+                            android:text="Adds distance ending now. Works with or without a run switched on. Uses your saved stride; unsaved automatic-run changes are not applied."/>
                         <LinearLayout
                             android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:orientation="horizontal">
@@ -172,6 +178,9 @@
                         <Button android:id="@+id/onceBtn" style="@style/PokePal.Button"
                             android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:text="Add distance"/>
+                        <TextView android:id="@+id/onceFeedback" style="@style/PokePal.Caption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:visibility="gone" android:accessibilityLiveRegion="polite" android:freezesText="true"/>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -193,6 +202,22 @@
                                 android:layout_width="match_parent" android:layout_height="wrap_content"
                                 android:inputType="numberDecimal"/>
                         </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView style="@style/PokePal.Card"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <TextView style="@style/PokePal.SectionTitle"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="Health Connect history"/>
+                        <TextView style="@style/PokePal.Caption"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="View raw steps and distance from every source shared with Health Connect, including Google Fit if it shares records. Read permission is requested separately."/>
+                        <Button android:id="@+id/historyBtn" style="@style/PokePal.Button.Tonal"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:text="View steps and distance history"/>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 

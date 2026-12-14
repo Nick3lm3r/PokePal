@@ -91,6 +91,14 @@ object Prefs {
     fun strideM(c: Context): Float = p(c).getFloat("stride", 0.75f)
     fun setStrideM(c: Context, v: Float) = p(c).edit().putFloat("stride", v.coerceIn(0.3f, 1.5f)).apply()
 
+    fun saveDistanceSettings(c: Context, settings: DistanceSettings) {
+        check(p(c).edit().putString("mode", settings.mode).putFloat("dailyKm", settings.dailyKm)
+            .putInt("interval", settings.intervalMin).putFloat("stride", settings.strideM)
+            .putInt("winStart", settings.windowStart).putInt("winEnd", settings.windowEnd).commit()) {
+            "Could not save distance settings"
+        }
+    }
+
     fun lastSpreadEnd(c: Context): Long = p(c).getLong("lastSpreadEnd", 0L)
     fun setLastSpreadEnd(c: Context, v: Long) = p(c).edit().putLong("lastSpreadEnd", v).apply()
 
