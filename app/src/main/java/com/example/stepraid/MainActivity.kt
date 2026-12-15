@@ -304,15 +304,17 @@ class MainActivity : AppCompatActivity() {
                 distanceFeedback(R.id.onceFeedback, "Enter a positive distance in km.")
                 return@setOnClickListener
             }
-            if (minuteInput.text.isNotBlank() && (mins == null || mins <= 0)) {
-                minuteInput.error = "Enter a positive number of minutes, or leave blank for automatic"
-                distanceFeedback(R.id.onceFeedback, "Enter valid minutes, or leave blank for automatic.")
+            if (minuteInput.text.isNotBlank() && (mins == null || mins !in 1..MAX_ONCE_MINUTES)) {
+                minuteInput.error = "Enter 1 to $MAX_ONCE_MINUTES minutes, or leave blank for automatic"
+                distanceFeedback(R.id.onceFeedback, "Enter 1 to $MAX_ONCE_MINUTES minutes, or leave blank for automatic.")
                 return@setOnClickListener
             }
             val n = Prefs.kmToSteps(this, km).coerceIn(1, 100000)
             val actualKm = n * Prefs.strideM(this).toDouble() / 1000
             writeDistance(R.id.onceBtn, R.id.onceFeedback, "Distance added successfully: %.3f km (%d steps).".format(actualKm, n)) {
-                StepWriter.writeOnce(this, n, mins)
+                StepWriter.writeOnce(this, n, mins) { progress ->
+                    distanceFeedback(R.id.onceFeedback, "One-time run in progress: $progress%.")
+                }
             }
         }
         findViewById<Button>(R.id.historyBtn).setOnClickListener {

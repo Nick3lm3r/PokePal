@@ -1,6 +1,8 @@
 package com.example.stepraid
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -33,6 +35,15 @@ class HealthHistoryActivity : AppCompatActivity() {
     private var loading = false
     private var permissionDenied = false
     private lateinit var status: TextView
+    private fun sourceName(pkg: String) = if (pkg == packageName) "PokePal" else pkg
+    private val activeRunHandler = Handler(Looper.getMainLooper())
+    private val activeRunUpdater = object : Runnable {
+        override fun run() {
+            renderActiveRuns()
+            activeRunHandler.postDelayed(this, 15_000)
+        }
+    }
+
     private val dates = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss XXX").withZone(ZoneId.systemDefault())
     private val permission = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         permissionDenied = !granted.containsAll(HealthHistoryReader.READ_PERMISSIONS)
@@ -50,7 +61,7 @@ class HealthHistoryActivity : AppCompatActivity() {
         override fun getItemCount() = entries.size
         override fun onBindViewHolder(holder: Row, position: Int) {
             val entry = entries[position]
-            holder.text.text = "${entry.title}\n${dates.format(entry.start)}\nSource: ${entry.metadata.dataOrigin.packageName}"
+            holder.text.text = "${entry.title}\n${dates.format(entry.start)} → ${dates.format(entry.end)}\nSource: ${sourceName(entry.metadata.dataOrigin.packageName)}"
             holder.text.setOnClickListener { showDetails(entry) }
         }
     }
@@ -81,7 +92,13 @@ class HealthHistoryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        activeRunHandler.post(activeRunUpdater)
         refresh()
+    }
+
+    override fun onPause() {
+        activeRunHandler.removeCallbacks(activeRunUpdater)
+        super.onPause()
     }
 
     override fun onStop() {
@@ -95,6 +112,7 @@ class HealthHistoryActivity : AppCompatActivity() {
 
     private fun refresh() {
         if (loading) return
+        renderActiveRuns()
         reader = null
         val count = entries.size
         entries.clear()
@@ -105,6 +123,7 @@ class HealthHistoryActivity : AppCompatActivity() {
                 status.text = "Health Connect is unavailable. Install or update it to view history."
                 return@runRead
             }
+
             val client = HealthConnectClient.getOrCreate(this@HealthHistoryActivity)
             val granted = client.permissionController.getGrantedPermissions()
             val canRead = granted.containsAll(HealthHistoryReader.READ_PERMISSIONS)
@@ -125,6 +144,21 @@ class HealthHistoryActivity : AppCompatActivity() {
                 else TimeRangeFilter.between(end.minus(30, ChronoUnit.DAYS), end)
             reader = HealthHistoryReader(client, range)
             appendPage()
+        }
+    }
+
+    private fun renderActiveRuns() {
+        val view = findViewById<TextView>(R.id.historyActiveRun)
+        val active = Prefs.activeRuns(this).filter { it.plannedEnd.isAfter(Instant.now()) }
+        view.visibility = if (active.isEmpty()) View.GONE else View.VISIBLE
+        view.text = active.joinToString("\n\n") { run ->
+            val name = if (run.mode == "spread") "Spread" else "One-time"
+            val percent = if (run.targetSteps > 0) run.loggedSteps * 100 / run.targetSteps else 100
+            "$name run in progress ($percent%)\n" +
+                "Target: %.3f km (%d steps)\n".format(run.targetDistanceM / 1000, run.targetSteps) +
+                "Logged so far: %.3f km (%d steps)\n".format(run.loggedDistanceM / 1000, run.loggedSteps) +
+                "Started: ${dates.format(run.startedAt)}\nExpected finish: ${dates.format(run.plannedEnd)}\n" +
+                "In-app run status; logged portions appear separately in Health Connect history."
         }
     }
 
@@ -184,7 +218,7 @@ class HealthHistoryActivity : AppCompatActivity() {
             else -> "Type ${device.type}"
         }
         val details = "${entry.title}\nStart: ${dates.format(entry.start)}\nEnd: ${dates.format(entry.end)}\n" +
-            "Source: ${metadata.dataOrigin.packageName}\nRecording: $method\n" +
+            "Source: ${sourceName(metadata.dataOrigin.packageName)}\nRecording: $method\n" +
             "Device: $deviceType; ${device?.manufacturer.orEmpty()} ${device?.model.orEmpty()}\n" +
             "Record ID: ${metadata.id}\nClient ID: ${metadata.clientRecordId ?: "Not supplied"}\n" +
             "Client version: ${metadata.clientRecordVersion}\nLast modified: ${metadata.lastModifiedTime}\n\n" +

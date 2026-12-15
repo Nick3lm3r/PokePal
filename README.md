@@ -7,9 +7,11 @@
 
 Distance logging modes (pick in the app, then "Save changes"):
 - Daily: one record around 22:00 covering midnight to then (overwritten if re-run).
-- Spread: approximately every N minutes (15 minimum) inside a daily window (default 08:00 to 22:00), it writes the slice of the daily total
-  matching the time elapsed. Android can delay or skip work, so neither the interval nor the daily total is guaranteed.
+- Spread: starts at its first run inside the daily window (default 08:00 to 22:00), then writes approximately every N minutes (15 minimum).
+  It does not backfill from the start of the window: the daily target is spread over the remaining time, and each record covers only elapsed time.
+  Android can delay or skip work, so neither the interval nor the daily total is guaranteed.
 - One-time: add N steps over a chosen number of minutes. Paces above 150 steps/min are stretched to a longer duration.
+One-time entries run over the selected duration (or an automatic duration) and add records as time elapses; keep the app open until complete.
 All amounts are entered in km. Every mode writes generated distance and derived steps to Health Connect
 as automatically recorded by a simulated watch. These are not real measurements and other apps may use them.
 The app has three tabs: Distance, Raids and Pokédex. Status shows only information relevant to the selected tab.
@@ -37,6 +39,8 @@ distance from **every source in Health Connect**, not only PokePal. It does not 
 Fit records appear only if Fit shares them with Health Connect. Records never shared with Health Connect cannot be shown.
 
 History is ordered newest first, with **Load more** for older pages and **Refresh history** for new records.
+While a PokePal run is active, a separate in-progress row shows its target and logged progress; it is app status,
+not an additional Health Connect record, and disappears when the run finishes.
 Tap a record for start/end times with timezone, source package, recording method, device, record/client IDs,
 client version and last-modified time. Raw overlapping records are not deduplicated and are not an activity total.
 Viewing history does not add, edit or delete records, and read permission is separate from the writer permissions.

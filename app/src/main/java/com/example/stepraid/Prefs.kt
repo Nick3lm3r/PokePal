@@ -1,8 +1,20 @@
 package com.example.stepraid
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
+
+data class ActiveRun(
+    val id: String,
+    val mode: String,
+    val startedAt: Instant,
+    val plannedEnd: Instant,
+    val targetSteps: Long,
+    val targetDistanceM: Double,
+    val loggedSteps: Long = 0,
+    val loggedDistanceM: Double = 0.0
+)
 
 object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("stepraid", Context.MODE_PRIVATE)
@@ -101,6 +113,71 @@ object Prefs {
 
     fun lastSpreadEnd(c: Context): Long = p(c).getLong("lastSpreadEnd", 0L)
     fun setLastSpreadEnd(c: Context, v: Long) = p(c).edit().putLong("lastSpreadEnd", v).apply()
+    fun spreadRunStart(c: Context): Long = p(c).getLong("spreadRunStart", 0L)
+
+    fun activeRuns(c: Context): List<ActiveRun> {
+        val json = p(c).getString("activeRuns", null) ?: return emptyList()
+        val array = JSONArray(json)
+        return (0 until array.length()).map { index ->
+            val value = array.getJSONObject(index)
+            ActiveRun(
+                value.getString("id"), value.getString("mode"),
+                Instant.ofEpochMilli(value.getLong("startedAt")),
+                Instant.ofEpochMilli(value.getLong("plannedEnd")),
+                value.getLong("targetSteps"), value.getDouble("targetDistanceM"),
+                value.getLong("loggedSteps"), value.getDouble("loggedDistanceM")
+            )
+        }
+    }
+
+    private fun activeRunsJson(runs: List<ActiveRun>) = JSONArray().apply {
+        runs.forEach { run ->
+            put(JSONObject().put("id", run.id).put("mode", run.mode)
+                .put("startedAt", run.startedAt.toEpochMilli()).put("plannedEnd", run.plannedEnd.toEpochMilli())
+                .put("targetSteps", run.targetSteps).put("targetDistanceM", run.targetDistanceM)
+                .put("loggedSteps", run.loggedSteps).put("loggedDistanceM", run.loggedDistanceM))
+        }
+    }.toString()
+
+    fun beginActiveRun(c: Context, run: ActiveRun) {
+        val now = Instant.now()
+        val runs = activeRuns(c).filter {
+            it.plannedEnd.isAfter(now) && it.id != run.id && (run.mode != "spread" || it.mode != "spread")
+        } + run
+        check(p(c).edit().putString("activeRuns", activeRunsJson(runs)).commit()) {
+            "Could not save active run"
+        }
+    }
+
+    fun updateActiveRunProgress(c: Context, id: String, steps: Long, distanceM: Double) {
+        val runs = activeRuns(c)
+        val index = runs.indexOfFirst { it.id == id }
+        check(index >= 0) { "Active run is no longer available" }
+        val updated = runs.toMutableList()
+        updated[index] = updated[index].copy(
+            loggedSteps = updated[index].loggedSteps + steps,
+            loggedDistanceM = updated[index].loggedDistanceM + distanceM
+        )
+        check(p(c).edit().putString("activeRuns", activeRunsJson(updated)).commit()) {
+            "Could not save active run progress"
+        }
+    }
+
+    fun finishActiveRun(c: Context, id: String) {
+        val remaining = activeRuns(c).filterNot { it.id == id }
+        check(p(c).edit().putString("activeRuns", activeRunsJson(remaining)).commit()) {
+            "Could not finish active run"
+        }
+    }
+
+    fun beginSpreadRun(c: Context, run: ActiveRun) {
+        val remaining = activeRuns(c).filterNot { it.mode == "spread" || it.id == run.id } + run
+        check(p(c).edit().putString("activeRuns", activeRunsJson(remaining))
+            .putLong("spreadRunStart", run.startedAt.toEpochMilli())
+            .putLong("lastSpreadEnd", run.startedAt.toEpochMilli()).commit()) {
+            "Could not start spread run"
+        }
+    }
 
     fun pendingWatchReading(c: Context): WatchWriter.Reading? {
         val json = p(c).getString("pendingWatchReading", null) ?: return null
@@ -120,7 +197,13 @@ object Prefs {
     }
 
     fun completeWatchReading(c: Context, r: WatchWriter.Reading) {
+        val runs = activeRuns(c).map { run ->
+            if (run.mode == "spread" && !r.start.isBefore(run.startedAt) && !r.end.isAfter(run.plannedEnd))
+                run.copy(loggedSteps = run.loggedSteps + r.steps, loggedDistanceM = run.loggedDistanceM + r.distanceM)
+            else run
+        }
         check(p(c).edit().putLong("lastSpreadEnd", r.end.toEpochMilli())
+            .putString("activeRuns", activeRunsJson(runs))
             .remove("pendingWatchReading").commit()) { "Could not save simulated watch progress" }
     }
 

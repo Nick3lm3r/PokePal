@@ -38,15 +38,19 @@ object WatchWriter {
     ): List<String> {
         require(r.end.isAfter(r.start)) { "Reading end must be after start" }
         require(r.steps >= 0 && r.distanceM >= 0) { "Steps and distance must not be negative" }
+        ensureWriteAccess(ctx)
+
+        val records = records(watch, r, clientRecordIdPrefix)
+        if (records.isEmpty()) return emptyList()
+        return HealthConnectClient.getOrCreate(ctx).insertRecords(records).recordIdsList
+    }
+
+    suspend fun ensureWriteAccess(ctx: Context) {
         if (HealthConnectClient.getSdkStatus(ctx) != HealthConnectClient.SDK_AVAILABLE)
             error("Health Connect not available")
         val client = HealthConnectClient.getOrCreate(ctx)
         if (!client.permissionController.getGrantedPermissions().containsAll(StepWriter.PERMISSIONS))
             error("Permissions not granted (steps and distance)")
-
-        val records = records(watch, r, clientRecordIdPrefix)
-        if (records.isEmpty()) return emptyList()
-        return client.insertRecords(records).recordIdsList
     }
 
     internal fun records(watch: WatchInfo, r: Reading, clientRecordIdPrefix: String = "watch-"): List<Record> {

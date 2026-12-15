@@ -1,9 +1,11 @@
 package com.example.stepraid
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.StepsRecord
+import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -12,6 +14,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 import kotlin.math.roundToLong
+
+internal const val MAX_ONCE_MINUTES = 720L
 
 object StepWriter {
     val PERMISSIONS = setOf(
@@ -22,10 +26,12 @@ object StepWriter {
     private const val MAX_CADENCE = 150.0 // steps per minute
 
     /** Writes a steps record and a matching distance record. Returns an error message or null. */
-    private suspend fun write(ctx: Context, start: Instant, end: Instant, steps: Long, id: String): String? {
+    private suspend fun write(
+        ctx: Context, start: Instant, end: Instant, steps: Long, id: String, strideM: Float = Prefs.strideM(ctx)
+    ): String? {
         if (steps < 1) return null
         val reading = WatchWriter.Reading(
-            id, start, end, steps, steps * Prefs.strideM(ctx).toDouble(), end.toEpochMilli()
+            id, start, end, steps, steps * strideM.toDouble(), end.toEpochMilli()
         )
         WatchWriter.write(ctx, simulatedWatch, reading, clientRecordIdPrefix = "")
         Prefs.setLastStepWrite(ctx, LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d HH:mm")))
@@ -45,14 +51,14 @@ object StepWriter {
         return write(ctx, start, end, Prefs.steps(ctx), "stepraid-$today")
     }
 
-    /**
-     * Spread mode: called every few minutes. Writes the share of the daily total that matches the time
-     * elapsed since the last write, inside the daily window (default 08:00 to 22:00).
-     * A run after the window closes writes whatever remains up to the window end.
-     */
+    /** Spread mode: start at the first run in the window, then write only elapsed intervals. */
     suspend fun writeSpread(ctx: Context): String? {
         Prefs.pendingWatchReading(ctx)?.let {
             writeSimulatedWatch(ctx, it)
+            if (!it.end.isBefore(Instant.ofEpochMilli(Prefs.spreadRunStart(ctx)))) {
+                Prefs.activeRuns(ctx).firstOrNull { run -> run.mode == "spread" && !it.end.isBefore(run.plannedEnd) }
+                    ?.let { run -> Prefs.finishActiveRun(ctx, run.id) }
+            }
             return null
         }
         val zone = ZoneId.systemDefault()
@@ -64,22 +70,38 @@ object StepWriter {
         val now = Instant.now()
         if (!now.isAfter(ws)) return null
         val effNow = if (now.isBefore(we)) now else we
+        var runStart = Instant.ofEpochMilli(Prefs.spreadRunStart(ctx))
+        if (runStart.isBefore(ws) || !runStart.isBefore(we)) {
+            if (!now.isBefore(we)) return null
+            runStart = now
+            val id = "spread-${LocalDate.now(zone)}"
+            Prefs.beginSpreadRun(ctx, ActiveRun(
+                id, "spread", runStart, we, Prefs.steps(ctx),
+                Prefs.steps(ctx) * Prefs.strideM(ctx).toDouble()
+            ))
+            return null
+        }
+
         var last = Instant.ofEpochMilli(Prefs.lastSpreadEnd(ctx))
-        if (last.isBefore(ws)) last = ws
+        if (last.isBefore(runStart)) last = runStart
         if (!effNow.isAfter(last.plusSeconds(60))) return null
 
-        val share = Duration.between(last, effNow).seconds.toDouble() / Duration.between(ws, we).seconds
-        val steps = (Prefs.steps(ctx) * share).roundToLong()
+        val run = Prefs.activeRuns(ctx).firstOrNull { it.mode == "spread" }
+            ?: return "Spread run is not initialized"
+        val targetByNow = spreadStepsThrough(run.targetSteps, runStart, we, effNow)
+        val steps = (targetByNow - run.loggedSteps).coerceAtLeast(0)
         if (steps > 0) {
+            val strideM = if (run.targetSteps > 0) run.targetDistanceM / run.targetSteps else Prefs.strideM(ctx).toDouble()
             val r = WatchWriter.Reading(
                 "simulation-${last.toEpochMilli()}-${effNow.toEpochMilli()}",
-                last, effNow, steps, steps * Prefs.strideM(ctx).toDouble()
+                last, effNow, steps, steps * strideM
             )
             Prefs.setPendingWatchReading(ctx, r)
             writeSimulatedWatch(ctx, checkNotNull(Prefs.pendingWatchReading(ctx)))
-            return null
+        } else {
+            Prefs.setLastSpreadEnd(ctx, effNow.toEpochMilli())
         }
-        Prefs.setLastSpreadEnd(ctx, effNow.toEpochMilli())
+        if (!effNow.isBefore(we)) Prefs.finishActiveRun(ctx, run.id)
         return null
     }
 
@@ -94,11 +116,63 @@ object StepWriter {
         WatchTrialLog.record(ctx, "WRITE id=${r.readingId} start=${r.start} end=${r.end} steps=${r.steps} distance_m=${r.distanceM}")
     }
 
-    /** One-time: [steps] spread over the last [minutes] minutes (stretched if that would be too fast a pace). */
-    suspend fun writeOnce(ctx: Context, steps: Long, minutes: Long?): String? {
+    /** One-time: add [steps] over [minutes] minutes (stretched if that would be too fast a pace). */
+    suspend fun writeOnce(ctx: Context, steps: Long, minutes: Long?, onProgress: (Int) -> Unit = {}): String? {
+        require(steps >= 0) { "Steps must not be negative" }
+        require(minutes == null || minutes in 1..MAX_ONCE_MINUTES) {
+            "One-time duration must be between 1 and $MAX_ONCE_MINUTES minutes"
+        }
         val minMinutes = ceil(steps / MAX_CADENCE).toLong().coerceAtLeast(1)
-        val m = (minutes ?: (steps / 100).coerceAtLeast(1)).coerceAtLeast(minMinutes)
-        val end = Instant.now()
-        return write(ctx, end.minus(Duration.ofMinutes(m)), end, steps, "stepraid-once-${end.toEpochMilli()}")
+        val m = (minutes ?: (steps / 100).coerceIn(1, MAX_ONCE_MINUTES)).coerceAtLeast(minMinutes)
+        val durationMillis = Duration.ofMinutes(m).toMillis()
+        val chunks = oneTimeStepChunks(steps, durationMillis)
+        WatchWriter.ensureWriteAccess(ctx)
+        val startedAt = SystemClock.elapsedRealtime()
+        val start = Instant.now()
+        val id = "once-${start.toEpochMilli()}"
+        val strideM = Prefs.strideM(ctx)
+        val run = ActiveRun(
+            id, "one-time", start, start.plusMillis(durationMillis), steps,
+            steps * strideM.toDouble()
+        )
+        Prefs.beginActiveRun(ctx, run)
+        var previousEnd = start
+        try {
+            chunks.forEachIndexed { index, chunkSteps ->
+                val targetElapsed = durationMillis * (index + 1) / chunks.size
+                delay((targetElapsed - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0))
+                val end = Instant.now()
+                val distanceM = chunkSteps * strideM.toDouble()
+                val error = write(ctx, previousEnd, end, chunkSteps, "stepraid-once-${start.toEpochMilli()}-$index", strideM)
+                if (error != null) return error
+                Prefs.updateActiveRunProgress(ctx, id, chunkSteps, distanceM)
+                previousEnd = end
+                onProgress((index + 1) * 100 / chunks.size)
+            }
+        } finally {
+            Prefs.finishActiveRun(ctx, id)
+        }
+        return null
+    }
+}
+
+internal fun spreadStepsThrough(totalSteps: Long, start: Instant, end: Instant, at: Instant): Long {
+    require(totalSteps >= 0) { "Steps must not be negative" }
+    require(end.isAfter(start)) { "Spread window must have a positive duration" }
+    if (!at.isAfter(start)) return 0
+    val elapsedEnd = if (at.isBefore(end)) at else end
+    val elapsed = Duration.between(start, elapsedEnd).toMillis().toDouble()
+    val total = Duration.between(start, end).toMillis().toDouble()
+    return (totalSteps * elapsed / total).roundToLong().coerceIn(0, totalSteps)
+}
+
+internal fun oneTimeStepChunks(steps: Long, durationMillis: Long): List<Long> {
+    require(steps >= 0) { "Steps must not be negative" }
+    require(durationMillis > 0) { "Duration must be positive" }
+    val chunkCount = ceil(durationMillis / 60_000.0).toInt().coerceAtLeast(1)
+    var allocated = 0L
+    return (1..chunkCount).map { index ->
+        val cumulative = if (index == chunkCount) steps else steps * index / chunkCount
+        (cumulative - allocated).also { allocated = cumulative }
     }
 }

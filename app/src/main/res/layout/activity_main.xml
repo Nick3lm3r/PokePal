@@ -154,7 +154,7 @@
                             android:text="One-time entry"/>
                         <TextView style="@style/PokePal.Caption"
                             android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:text="Adds distance ending now. Works with or without a run switched on. Uses your saved stride; unsaved automatic-run changes are not applied."/>
+                            android:text="Runs for the selected time, adding distance as time elapses (may take longer to stay under 150 steps/min). Keep the app open until it finishes. Uses your saved stride."/>
                         <LinearLayout
                             android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:orientation="horizontal">

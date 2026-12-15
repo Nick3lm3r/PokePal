@@ -13,6 +13,10 @@
         android:text="All Health Connect sources, newest first. Google Fit appears only if it shares records with Health Connect. These are raw, possibly overlapping records, not deduplicated totals. Tap a record for debugging details."/>
     <TextView android:id="@+id/historyAccess" style="@style/PokePal.Caption"
         android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <TextView android:id="@+id/historyActiveRun" style="@style/PokePal.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="12dp" android:background="?attr/colorSecondaryContainer"
+        android:visibility="gone" android:accessibilityLiveRegion="polite"/>
     <Button android:id="@+id/historyPermission" style="@style/PokePal.Button.Outlined"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="Allow history access"/>
